@@ -20,6 +20,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
   const setup=await page.evaluate(()=>{
    const g=window.DriverGame,S=window.DriverCampaignScenesR86,
     scripts=Object.keys(S.STORIES);
+   // This test advances the briefing clock explicitly across browser calls.
+   g.isPaused=true;
    g.startMission('story_tipoff');
    const intro=g.briefingDirector;
    return {scripts:scripts.length,activeIntro:intro.active,
