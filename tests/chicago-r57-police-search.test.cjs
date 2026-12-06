@@ -174,7 +174,7 @@ test('R57 browser script caches police controller and F8 report in both city mod
         telemetry=fs.readFileSync(
             'js/engine/driver-traffic-telemetry-r50.js','utf8'),
         engine=fs.readFileSync('js/engine/driver2-game-engine.js','utf8');
-    assert(html.includes('traffic-ai.js?v=chicago-police-r57'));
+    assert(html.includes('traffic-ai.js?v=r93-civilian-pass'));
     assert(html.includes('driver-traffic-telemetry-r50.js?v=r57-police'));
     assert(telemetry.includes('policeSearchBlocked:'));
     assert(telemetry.includes('policeCornerBrakes:'));
