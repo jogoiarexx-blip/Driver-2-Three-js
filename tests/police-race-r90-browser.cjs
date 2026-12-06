@@ -36,6 +36,10 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
     await page.waitForFunction(()=>window.DriverBoot&&window.THREE);
     await page.evaluate(()=>window.DriverBoot.start('ride'));
     await page.waitForFunction(()=>window.DriverGame?.city?.ready&&window.DriverBoot.sessionReady&&window.DriverGame.openWorld?.places?.length>0);
+    // R91: atividades avançadas exigem progresso de campanha.
+    await page.evaluate(()=>{const g=window.DriverGame;
+        for(const t of ['story_tipoff','story_witness','story_train','story_drop','story_safehouse'])
+            g.completedMissions.add(t);});
     // ---------- Corrida: rival dirigindo de verdade ----------
     const start=await page.evaluate(()=>{
         const g=window.DriverGame,ow=g.openWorld;

@@ -6,6 +6,15 @@
 
 > **REGRA DE USO:** A partir de cada revisão, consultar os P0 abertos, escolher uma causa estrutural, reproduzir ANTES, aplicar correção, executar testes DEPOIS, registrar evidência e atualizar este arquivo no mesmo commit. Não trocar [ ] por [x] com base apenas em código presente ou teste simulado. Preservar tarefas concluídas como histórico, não simplesmente apagá-las.
 
+### R91 — Identidade das cidades regionais, desbloqueio pela campanha, civis desviam (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
+
+- [x] CP03: Havana/Vegas/Rio com quarteirões típicos (23 por cidade, ≤ 2 malhas, colisão real).
+- [x] CP11: desbloqueio gradual de atividades, imóveis e carros pela campanha (saves antigos preservados).
+- [x] CP09: civis contornam acidentes/abandonados (bug da ultrapassagem bloqueada corrigido).
+- [x] CP14: IA civil distante escalonada.
+- [ ] Chicago CP02; interiores novos; CP10; CP11 jogada; hardware real.
+Relatório: `docs/EXPANSAO-R91-CIDADES-CAMPANHA.md`.
+
 ### R90 — Polícia por nível, corrida contra IA, dirigibilidade (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
 
 - [x] CP09: despacho por estrelas, rádio, perda de contato/redução gradual, sem teletransporte, civis encostam, ultrapassagem e recuperação de rota (rival).

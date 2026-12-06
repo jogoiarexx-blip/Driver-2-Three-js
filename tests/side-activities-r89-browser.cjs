@@ -39,6 +39,10 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
     await page.evaluate(()=>window.DriverBoot.start('ride'));
     await page.waitForFunction(()=>window.DriverGame?.city?.ready&&window.DriverBoot.sessionReady&&
         window.DriverGame.openWorld?.places?.length>0);
+    // R91: atividades avançadas exigem progresso de campanha.
+    await page.evaluate(()=>{const g=window.DriverGame;
+        for(const t of ['story_tipoff','story_witness','story_train','story_drop','story_safehouse'])
+            g.completedMissions.add(t);});
     for(const city of ['chicago','havana','vegas','rio']){
         if(city!=='chicago'){
             await page.evaluate(c=>window.DriverGame.requestCityChange(c),city);

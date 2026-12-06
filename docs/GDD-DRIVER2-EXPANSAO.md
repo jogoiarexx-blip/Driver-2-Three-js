@@ -85,6 +85,21 @@ Rádio repassa avistamentos; sem visão de ninguém o procurado cai aos poucos. 
 | Moto | 112% | 118% |
 | Viatura | 110% | 106% |
 
+## Identidade das cidades (R91)
+| Cidade | Quarteirões típicos | Cenário |
+|---|---|---|
+| Havana | casario colonial pastel, arcadas, sacadas, carros antigos | fortaleza e farol na baía |
+| Las Vegas | cassinos, torres de hotel, neon, motéis com piscina | serras do deserto |
+| Rio | torres claras com varandas, calçadão em ondas | morro de pedra no mar |
+
+## Desbloqueio pela campanha (R91)
+| Requisito | Libera |
+|---|---|
+| início | táxi, pizza, transportadora, turismo, drift, estacionamento; garagem pequena e casa em Chicago; sedã, caminhonete antiga, moto, furgão |
+| 2 missões | contrarrelógio, recuperação, guincho, ambulância; restaurante de Chicago; caminhonete nova, muscle |
+| 5 missões | VIP, perseguição, fuga, corrida; empresa de táxi; esportivo, limusine |
+| capítulo de Havana / missão em Vegas / missão no Rio | imóveis dessas cidades |
+
 ## Controles novos
 - **Tab** ou 🗺: mapa ampliável (clique = destino; rota pelas ruas).
 - **K**: estabelecimento próximo ou Central de Tanner (trabalhos, progresso, mapa). **Esc** fecha.

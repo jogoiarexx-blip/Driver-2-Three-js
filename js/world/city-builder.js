@@ -474,6 +474,11 @@
                         } else if (this.preset.id==='chicago' &&
                             typeof DriverChicagoCityPlan!=='undefined') {
                             DriverChicagoCityPlan.addBlock(this,blockX,blockZ);
+                        } else if (this.preset.id!=='chicago' &&
+                            typeof DriverRegionalCityIdentity!=='undefined' &&
+                            DriverRegionalCityIdentity.claims(this,blockX,blockZ)) {
+                            // R91/CP03: praça vira quarteirão típico da cidade.
+                            DriverRegionalCityIdentity.addBlock(this,blockX,blockZ);
                         } else if ((blockX + blockZ) % 160 === 0) {
                             this.buildParkBlock(blockX, blockZ);
                         } else {
@@ -706,6 +711,8 @@
                 if(this.preset.id==='vegas' &&
                     typeof DriverVegasOverhaul!=='undefined')
                     DriverVegasOverhaul.buildCity(this);
+                if(typeof DriverRegionalCityIdentity!=='undefined')
+                    DriverRegionalCityIdentity.finish(this);
                 // Diagnóstico de conectividade, executado uma única vez
                 // após o setor final (não a cada frame).
                 if(typeof DriverRoadGeometry!=='undefined')

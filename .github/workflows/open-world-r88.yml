@@ -1,4 +1,4 @@
-name: R88-R90 - Mundo aberto, atividades, mapa, polícia e desempenho
+name: R88-R91 - Mundo aberto, cidades, polícia e desempenho
 on:
   workflow_dispatch:
   pull_request:
@@ -19,6 +19,9 @@ on:
       - 'js/traffic/traffic-ai.js'
       - 'js/traffic/pursuit-navigation.js'
       - 'tests/police-race-*r90*.cjs'
+      - 'js/world/regional-city-identity-r91.js'
+      - 'js/world/city-builder.js'
+      - 'tests/city-identity-r91*.cjs'
       - '.github/workflows/open-world-r88.yml'
   push:
     branches: [main]
@@ -26,11 +29,22 @@ on:
       - 'js/gameplay/driver-economy.js'
       - 'js/gameplay/driver-open-world.js'
       - 'js/render/driver-graphics-quality.js'
+      - 'js/gameplay/tanner-garage.js'
+      - 'js/physics/arcade-dynamics.js'
+      - 'js/engine/driver2-game-engine.js'
+      - 'index.html'
       - 'tests/open-world-economy*.cjs'
+      - 'tools/perf-probe.cjs'
+      - 'js/gameplay/driver-side-activities.js'
+      - 'js/ui/driver-world-map.js'
+      - 'tests/side-activities-r89*.cjs'
       - 'js/police/police-dispatch.js'
       - 'js/traffic/traffic-ai.js'
       - 'js/traffic/pursuit-navigation.js'
       - 'tests/police-race-*r90*.cjs'
+      - 'js/world/regional-city-identity-r91.js'
+      - 'js/world/city-builder.js'
+      - 'tests/city-identity-r91*.cjs'
       - '.github/workflows/open-world-r88.yml'
 permissions:
   contents: read
@@ -78,6 +92,10 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/police-race-r90-browser.cjs
+      - name: R91 regional city identity and civilian wreck avoidance in real Chromium
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/city-identity-r91-browser.cjs
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

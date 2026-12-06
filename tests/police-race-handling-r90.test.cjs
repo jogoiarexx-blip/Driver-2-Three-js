@@ -148,3 +148,28 @@ test('A* evita trecho engarrafado e parte do cruzamento atrás do carro',()=>{
         assert(!avoid.has(S.edgeKey(p[i-1],p[i])),'nunca usa o trecho engarrafado');
     assert(p.length>4,'contorna pela quadra vizinha');
 });
+
+test('R91: desbloqueio gradual por campanha, sem tirar o que o jogador já tem',()=>{
+    const OWc=vm.runInNewContext(read('js/gameplay/driver-open-world.js')+'\nDriverOpenWorld',
+        {Math,Date,JSON,Number,String,Object,Array,Set,Map,DriverSideActivities:SA,DriverEconomy:{}});
+    const state={claims:[],stats:{},vehicles:[],properties:{}};
+    const self={game:{completedMissions:new Set(),chapterProgress:{regionalCompleted:new Set(),chicagoComplete:false},
+            homeSave:{read:()=>null}},
+        economy:{state,owns:id=>!!state.properties[id]}};
+    const lock=(k,id)=>OWc.prototype.lockReason.call({...self,progress:()=>OWc.prototype.progress.call(self)},k,id);
+    assert.equal(lock('jobs','taxi'),null,'táxi livre desde o início');
+    assert.match(lock('jobs','contrarrelogio'),/2 missões/);
+    assert.match(lock('jobs','corrida'),/5 missões/);
+    assert.match(lock('properties','hav-oficina'),/Havana/);
+    assert.match(lock('dealer','sport'),/5 missões/);
+    self.game.completedMissions=new Set(['story_tipoff','story_witness']);
+    assert.equal(lock('jobs','contrarrelogio'),null);
+    assert.notEqual(lock('jobs','corrida'),null);
+    state.claims.push('mission:story_train','mission:story_drop','mission:story_safehouse');
+    assert.equal(lock('jobs','corrida'),null,'recibos de recompensa contam progresso');
+    // Saves antigos: quem já fez/possui não perde.
+    self.game.completedMissions=new Set();state.claims.length=0;
+    state.stats.done_fuga=1;assert.equal(lock('jobs','fuga'),null);
+    state.properties['veg-luxo']={};assert.equal(lock('properties','veg-luxo'),null);
+    self.game.chapterProgress.chicagoComplete=true;assert.equal(lock('properties','hav-oficina'),null);
+});

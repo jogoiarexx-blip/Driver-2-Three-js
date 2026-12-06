@@ -347,18 +347,28 @@ class DriverTrafficAI {
         return memory.remaining>0 ? memory.lastKnown : null;
     }
 
-    slowBlockerAhead(car, vehicles, range=14) {
+    /**
+     * Obstáculo "morto" para civis: acidente (dano ≥ 60), carro de missão
+     * parado, rebocado ou abandonado pelo jogador. Fila de semáforo e
+     * carros esperando o trânsito NÃO contam (civis continuam esperando).
+     */
+    static deadObstacle(v){
+        return !!v && (v.missionParked || (v.damage||0)>=60 || v._cp07Towed ||
+            v._abandonedR91===true);
+    }
+    slowBlockerAhead(car, vehicles, range=14, filter=null) {
         const fx=Math.sin(car.heading), fz=Math.cos(car.heading);
         for (const other of vehicles || []) {
             if (other===car || Math.abs((other.y||0)-(car.y||0))>3.2) continue;
             const dx=other.x-car.x, dz=other.z-car.z;
             const forward=dx*fx+dz*fz, side=Math.abs(dx*fz-dz*fx);
-            if (forward>0 && forward<range && side<3.5 && Math.abs(other.speed||0)<2)
+            if (forward>0 && forward<range && side<3.5 && Math.abs(other.speed||0)<2 &&
+                (!filter || filter(other)))
                 return other;
         }
         return null;
     }
-    overtakeTarget(car, vehicles, dt) {
+    overtakeTarget(car, vehicles, dt, filter=null) {
         const st=car._ovt||(car._ovt={blocked:0,time:0,side:0});
         // Direção travada no início da manobra: o alvo segue uma reta fixa
         // no mundo (calcular pelo heading atual fazia o carro andar em círculo).
@@ -370,10 +380,15 @@ class DriverTrafficAI {
             const base=Math.max(0,along)+12;
             return {x:st.ox+fx*base+lx*st.side*4.5, z:st.oz+fz*base+lz*st.side*4.5};
         }
-        const blocker=this.slowBlockerAhead(car,vehicles);
+        const blocker=this.slowBlockerAhead(car,vehicles,14,filter);
         st.blocked=blocker?st.blocked+Math.max(0,dt||0):0;
         if (st.blocked<1.2) return null;
-        for (const side of [1,-1]) {
+        // Tenta primeiro o lado do eixo da rua (contramão), não o meio-fio.
+        const roadX=Math.round(car.x/80)*80,roadZ=Math.round(car.z/80)*80;
+        const alongZ=Math.abs(fz)>=Math.abs(fx);
+        const toAxis=alongZ?(roadX-car.x)*lx:(roadZ-car.z)*lz;
+        const order=toAxis>=0?[1,-1]:[-1,1];
+        for (const side of order) {
             let clear=true;
             for (const ahead of [4,9,14]) {
                 const x=car.x+fx*ahead+lx*side*4.5, z=car.z+fz*ahead+lz*side*4.5;
@@ -384,7 +399,7 @@ class DriverTrafficAI {
             }
             if (clear) {
                 st.side=side;st.time=3;st.blocked=0;
-                st.dir={fx,fz};st.ox=car.x;st.oz=car.z;
+                st.dir={fx,fz};st.ox=car.x;st.oz=car.z;st.ignore=blocker;
                 st.count=(st.count||0)+1;
                 return {x:car.x+fx*12+lx*side*4.5, z:car.z+fz*12+lz*side*4.5};
             }
@@ -407,10 +422,10 @@ class DriverTrafficAI {
         return nearest;
     }
 
-    vehicleAhead(car, vehicles) {
+    vehicleAhead(car, vehicles, ignore=null) {
         const dirX = Math.sin(car.heading), dirZ = Math.cos(car.heading);
         for (const other of vehicles) {
-            if (other === car ||
+            if (other === car || other === ignore ||
                 Math.abs((other.y||0)-(car.y||0))>3.2) continue;
             const dx = other.x - car.x, dz = other.z - car.z;
             const forward = dx * dirX + dz * dirZ;
@@ -587,6 +602,10 @@ class DriverTrafficAI {
         if(car._cp07Rival){
             const ovt=this.overtakeTarget(car,vehicles,dt);
             if(ovt)target=ovt;
+        }else if(!scripted&&!car.isPolice&&!car.isTarget&&!car.isMafia&&!car.isSecret){
+            // CP09/R91: civis contornam acidentes e carros abandonados.
+            const ovt=this.overtakeTarget(car,vehicles,dt,DriverTrafficAI.deadObstacle);
+            if(ovt)target=ovt;
         }
         const desiredHeading = Math.atan2(target.x - car.x, target.z - car.z);
         const angle = Math.atan2(
@@ -672,7 +691,11 @@ class DriverTrafficAI {
             distanceToIntersection<28 && distanceToIntersection>7 &&
             this.signalApplies(car,route,!!scripted) &&
             !this.city.isTrafficGreen(junctionAxis);
-        const distanceAhead = this.vehicleAhead(car, vehicles);
+        // Durante a ultrapassagem o obstáculo contornado não manda parar
+        // (os demais veículos continuam valendo); velocidade limitada.
+        const overtaking = car._ovt?.time>0 ? car._ovt.ignore : null;
+        const distanceAhead = this.vehicleAhead(car, vehicles, overtaking);
+        if (overtaking) maxSpeed = Math.min(maxSpeed, 9);
         const stopForCar = distanceAhead < 8 + Math.max(0, car.speed) * 0.33;
         const slowForCar = distanceAhead < 14 + Math.max(0, car.speed) * 0.45;
         if (slowForCar) maxSpeed = Math.min(maxSpeed, 7);

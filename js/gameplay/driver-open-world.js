@@ -67,6 +67,66 @@ class DriverOpenWorld {
         if(t==='freeroam')return 0;
         return 400;
     }
+    // ------------------------------------------------------------------
+    // CP11 — Desbloqueio gradual pela campanha. Fonte de progresso: união
+    // de missões concluídas (jogo, save da casa, capítulos e recibos de
+    // recompensa). Quem já possui/fez algo nunca perde o acesso.
+    // ------------------------------------------------------------------
+    static UNLOCK={
+        jobs:{contrarrelogio:2,recuperacao:2,guincho:2,ambulancia:2,
+            vip:5,perseguicao:5,fuga:5,corrida:5},
+        dealer:{'pickup-new':2,muscle:2,sport:5,limo:5},
+        properties:{'chi-restaurante':2,'chi-taxi':5,
+            'hav-garagem-ampliada':'havana','hav-oficina':'havana',
+            'veg-concessionaria':'vegas','veg-luxo':'vegas',
+            'rio-casa-simples':'rio','rio-restaurante':'rio'}
+    };
+    progress(){
+        const g=this.game,set=new Set(g.completedMissions||[]);
+        for(const t of g.chapterProgress?.regionalCompleted||[])set.add(t);
+        for(const c of this.economy.state.claims)
+            if(c.startsWith('mission:'))set.add(c.slice(8));
+        if(this._legacyCompleted===undefined){
+            try{this._legacyCompleted=g.homeSave?.read?.()?.completed||[];}
+            catch(_){this._legacyCompleted=[];}
+        }
+        for(const t of this._legacyCompleted||[])set.add(t);
+        const story=[...set].filter(t=>String(t).startsWith('story_')).length;
+        const cp=g.chapterProgress;
+        return {story,
+            havana:!!cp?.chicagoComplete||set.has('story_leaving')||set.has('story_havana_lead'),
+            vegas:[...set].some(t=>/^story_vegas_/.test(t))||story>=9,
+            rio:[...set].some(t=>/^story_rio_/.test(t))||story>=9};
+    }
+    static requirementText(req){
+        if(typeof req==='number')return 'conclua '+req+' missões da campanha';
+        return {havana:'chegue ao capítulo de Havana',vegas:'jogue uma missão em Las Vegas',
+            rio:'jogue uma missão no Rio'}[req]||'avance na campanha';
+    }
+    lockReason(kind,id){
+        const req=DriverOpenWorld.UNLOCK[kind]?.[id];
+        if(req==null)return null;
+        const e=this.economy.state;
+        if(kind==='jobs'&&(e.stats['done_'+id]||0)>0)return null;
+        if(kind==='properties'&&this.economy.owns(id))return null;
+        if(kind==='dealer'&&e.vehicles.some(v=>v.model===id))return null;
+        const p=this.progress();
+        const ok=typeof req==='number'?p.story>=req:!!p[req];
+        return ok?null:'🔒 Bloqueado: '+DriverOpenWorld.requirementText(req)+'.';
+    }
+    unlockedSet(){
+        const out=new Set();
+        for(const [kind,map] of Object.entries(DriverOpenWorld.UNLOCK))
+            for(const id of Object.keys(map))if(!this.lockReason(kind,id))out.add(kind+':'+id);
+        return out;
+    }
+    static unlockLabel(key){
+        const [kind,id]=key.split(':');
+        if(kind==='jobs')return DriverSideActivities.DEF[id]?.label||id;
+        if(kind==='dealer')return DriverOpenWorld.DEALER.find(d=>d.model===id)?.name||id;
+        return DriverOpenWorld.propertyCatalog()[id]?.name||id;
+    }
+
     static jobPay(job,meters,timeLeft){
         return DriverSideActivities.pay(job,meters,timeLeft);
     }
@@ -477,8 +537,12 @@ class DriverOpenWorld {
     onMissionComplete(type){
         const value=DriverOpenWorld.missionReward(type);
         if(!value)return null;
+        const before=this._unlockSnapshot||this.unlockedSet();
         const r=this.economy.claimReward('mission:'+type,value,'Missão: '+type);
-        if(r.ok)this.toast('+'+DriverEconomy.format(value)+' • recompensa de missão');
+        const after=this.unlockedSet();this._unlockSnapshot=after;
+        const fresh=[...after].filter(k=>!before.has(k)).map(DriverOpenWorld.unlockLabel);
+        if(r.ok)this.toast('+'+DriverEconomy.format(value)+' • recompensa de missão'+
+            (fresh.length?' • DESBLOQUEADO: '+fresh.slice(0,4).join(', ')+(fresh.length>4?'…':''):''));
         return r;
     }
 
@@ -499,6 +563,8 @@ class DriverOpenWorld {
         if(this.job)return {ok:false,error:'Já existe uma atividade em andamento.'};
         if(g.missionActive||g.missionType!=='freeroam')
             return {ok:false,error:'Disponível somente no passeio livre.'};
+        const lock=this.lockReason('jobs',type);
+        if(lock)return {ok:false,error:lock};
         const req=this.jobRequirement(type);
         if(req)return {ok:false,error:req};
         const built=DriverSideActivities.build(this,type);
@@ -634,6 +700,8 @@ class DriverOpenWorld {
         case 'buyCar':{
             const m=DriverOpenWorld.DEALER.find(d=>d.model===arg?.model);
             if(!m)return {ok:false,error:'Modelo inválido'};
+            const lockCar=this.lockReason('dealer',m.model);
+            if(lockCar){this.flash(lockCar);return {ok:false,error:lockCar};}
             const garage=g.tannerGarage;
             this.syncGarageCapacity();
             if(!garage||garage.cars.length>=garage.capacity)
@@ -664,6 +732,8 @@ class DriverOpenWorld {
             break;}
         case 'buyProperty':{
             const def=DriverOpenWorld.propertyCatalog()[arg];
+            const lockP=def&&this.lockReason('properties',def.id);
+            if(lockP){this.flash(lockP);return {ok:false,error:lockP};}
             r=e.buyProperty(def);
             if(r.ok){this.syncGarageCapacity();
                 this.refreshMarker(this.places.find(p=>p.id===def.id));
@@ -909,7 +979,7 @@ class DriverOpenWorld {
         }else if(this.tab==='jobs'){
             body='<small>Disponível no passeio livre. Cancelada sem multa se uma missão principal começar. ★ = dificuldade.</small>';
             for(const k of DriverSideActivities.ORDER){const j=DriverSideActivities.DEF[k];
-                const req=this.jobRequirement(k);
+                const req=this.lockReason('jobs',k)||this.jobRequirement(k);
                 const done=e.state.stats['done_'+k]||0;
                 body+=row(`${j.icon} <b>${j.label}</b> <small style="color:#fbbf24">${'★'.repeat(j.difficulty||1)}</small><br><small>${j.desc}${req?' • '+req:''}${done?' • concluída '+done+'×':''}</small>`,
                     btn('job',k,this.job?'Em andamento':'Iniciar',!!req||!!this.job||g.missionActive));
@@ -921,7 +991,8 @@ class DriverOpenWorld {
             const owned=Object.keys(s.properties).map(id=>cat[id]?.name||id);
             body=row('Saldo',F(s.balance))+row('Patrimônio',F(e.netWorth(cat)))+
                 row('Total ganho / gasto',F(s.stats.earned)+' / '+F(s.stats.spent))+
-                row('Missões concluídas',String(g.completedMissions?.size||0))+
+                row('Missões da campanha (desbloqueios)',String(this.progress().story)+
+                    ' • próximos níveis: 2 e 5 missões')+
                 row('Atividades concluídas',String(s.stats.jobsDone||0))+
                 row('Colecionáveis encontrados',String(s.stats.collected||0))+
                 row('Propriedades ('+owned.length+')','<small>'+(owned.join(', ')||'nenhuma')+'</small>')+
@@ -975,7 +1046,8 @@ class DriverOpenWorld {
                 const hp=DriverOpenWorld.HANDLING[m.bodyStyle]||DriverOpenWorld.HANDLING.muscle;
                 b+=row(`<b>${m.name}</b> <small>${F(m.price)}</small><br><small>${m.info} Vel. ${m.maxSpeed} • Acel. ${m.accel} • Freio ${Math.round(hp.brake*100)}% • Aderência ${Math.round(hp.grip*100)}%</small>`,
                     `<select data-color="${m.model}" style="color:#0f172a;font-size:11px">${DriverOpenWorld.COLORS.map(([n,h])=>`<option value="${h}">${n}</option>`).join('')}</select> `+
-                    btn('buyCar',m.model,'Comprar',!e.canAfford(m.price)));
+                    (this.lockReason('dealer',m.model)?'<small>'+this.lockReason('dealer',m.model)+'</small>':
+                    btn('buyCar',m.model,'Comprar',!e.canAfford(m.price))));
             }
             if(e.state.vehicles.length){
                 b+='<h3 style="font-size:14px;margin-top:10px">Vender (60% do preço)</h3>';
@@ -1008,7 +1080,9 @@ class DriverOpenWorld {
             row('Salvar o jogo aqui',def.save?'Sim (a pé, tecla F)':'Não');
         if(def.contract)b+=row('Contrato exclusivo',DriverOpenWorld.JOBS[def.contract].label);
         if(def.discount)b+=row('Benefício','50% de desconto nas oficinas');
-        if(!owned)b+=row('<b>Comprar imóvel</b>',btn('buyProperty',def.id,'Comprar '+F(def.price),!e.canAfford(def.price)));
+        const lockP=this.lockReason('properties',def.id);
+        if(!owned)b+=lockP?row('<b>Comprar imóvel</b>','<small>'+lockP+'</small>'):
+            row('<b>Comprar imóvel</b>',btn('buyProperty',def.id,'Comprar '+F(def.price),!e.canAfford(def.price)));
         else{
             const pend=e.state.properties[def.id]?.pendingIncome||0;
             if(def.income)b+=row('Renda acumulada',btn('collect',def.id,'Retirar '+F(pend),!pend));

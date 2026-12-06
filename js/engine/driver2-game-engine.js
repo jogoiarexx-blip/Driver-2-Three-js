@@ -1717,18 +1717,36 @@
                 // Somente o carro secreto da garagem usa isSecret;
                 // atores de missão ficam imóveis via missionParked. As
                 // caminhonetes, a van civil e a moto recebem IA normal.
+                // R91/CP09: carro deixado pelo jogador na pista é obstáculo.
+                if(this.playerCar)this.playerCar._abandonedR91=this.mode!=='driving';
+                this._aiFrame=((this._aiFrame||0)+1)%3;
+                let aiSlot=0;
                 for (const vehicle of this.vehicles) {
                     if (vehicle === this.playerCar || vehicle.missionParked || vehicle.isSecret ||
                         vehicle===this.policeDoorTransition?.vehicle ||
                         vehicle===this.vehicleMountTransition?.vehicle) continue;
+                    // CP14/R91: civis comuns muito distantes atualizam a cada
+                    // 3 quadros (passo acumulado, máx. 0,1 s). Polícia,
+                    // alvos, missões e rivais seguem a cada quadro.
+                    aiSlot++;
+                    let stepDt=dt;
+                    const far=!vehicle.isPolice&&!vehicle.isTarget&&!vehicle.isMafia&&
+                        !vehicle.scriptedDrive&&!vehicle._cp07Rival&&playerPos&&
+                        Math.hypot(vehicle.x-playerPos.x,vehicle.z-playerPos.z)>
+                            Math.max(260,(this._graphicsQuality?.vehicleLod||0)*2);
+                    if(far){
+                        vehicle._aiAcc=(vehicle._aiAcc||0)+dt;
+                        if(aiSlot%3!==this._aiFrame)continue;
+                        stepDt=Math.min(.1,vehicle._aiAcc);vehicle._aiAcc=0;
+                    }else vehicle._aiAcc=0;
                     let controls = this.trafficAI.getInput(
-                        vehicle, dt, this.vehicles, playerPos, this.felony
+                        vehicle, stepDt, this.vehicles, playerPos, this.felony
                     );
                     // CP09: civis encostam para a viatura em perseguição passar.
                     if(typeof DriverPoliceDispatch!=='undefined' &&
                         DriverPoliceDispatch.shouldYield(vehicle,this.vehicles,this.felony))
                         controls=DriverPoliceDispatch.yieldControls(vehicle,controls);
-                    vehicle.updatePhysics(dt, controls, this.city, this.effects, this.audio, false);
+                    vehicle.updatePhysics(stepDt, controls, this.city, this.effects, this.audio, false);
                 }
                 // CP09: rádio entre viaturas engajadas (avistamento compartilhado).
                 if(typeof DriverPoliceDispatch!=='undefined')
