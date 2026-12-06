@@ -347,6 +347,51 @@ class DriverTrafficAI {
         return memory.remaining>0 ? memory.lastKnown : null;
     }
 
+    slowBlockerAhead(car, vehicles, range=14) {
+        const fx=Math.sin(car.heading), fz=Math.cos(car.heading);
+        for (const other of vehicles || []) {
+            if (other===car || Math.abs((other.y||0)-(car.y||0))>3.2) continue;
+            const dx=other.x-car.x, dz=other.z-car.z;
+            const forward=dx*fx+dz*fz, side=Math.abs(dx*fz-dz*fx);
+            if (forward>0 && forward<range && side<3.5 && Math.abs(other.speed||0)<2)
+                return other;
+        }
+        return null;
+    }
+    overtakeTarget(car, vehicles, dt) {
+        const st=car._ovt||(car._ovt={blocked:0,time:0,side:0});
+        // Direção travada no início da manobra: o alvo segue uma reta fixa
+        // no mundo (calcular pelo heading atual fazia o carro andar em círculo).
+        const axis=st.time>0&&st.dir?st.dir:{fx:Math.sin(car.heading),fz:Math.cos(car.heading)};
+        const fx=axis.fx, fz=axis.fz, lx=fz, lz=-fx;   // vetor lateral
+        if (st.time>0) {
+            st.time-=Math.max(0,dt||0);
+            const along=(car.x-st.ox)*fx+(car.z-st.oz)*fz;
+            const base=Math.max(0,along)+12;
+            return {x:st.ox+fx*base+lx*st.side*4.5, z:st.oz+fz*base+lz*st.side*4.5};
+        }
+        const blocker=this.slowBlockerAhead(car,vehicles);
+        st.blocked=blocker?st.blocked+Math.max(0,dt||0):0;
+        if (st.blocked<1.2) return null;
+        for (const side of [1,-1]) {
+            let clear=true;
+            for (const ahead of [4,9,14]) {
+                const x=car.x+fx*ahead+lx*side*4.5, z=car.z+fz*ahead+lz*side*4.5;
+                if (this.city.isWaterAt?.(x,z) || this.city.isPointBlocked?.(x,z,1.3,car.y||0) ||
+                    (vehicles||[]).some(v=>v!==car&&v!==blocker&&Math.hypot(v.x-x,v.z-z)<4)) {
+                    clear=false;break;
+                }
+            }
+            if (clear) {
+                st.side=side;st.time=3;st.blocked=0;
+                st.dir={fx,fz};st.ox=car.x;st.oz=car.z;
+                st.count=(st.count||0)+1;
+                return {x:car.x+fx*12+lx*side*4.5, z:car.z+fz*12+lz*side*4.5};
+            }
+        }
+        return null;
+    }
+
     barrierAhead(car) {
         const fx=Math.sin(car.heading), fz=Math.cos(car.heading);
         let nearest=Infinity;
@@ -439,7 +484,10 @@ class DriverTrafficAI {
             typeof DriverPursuitNavigation!=='undefined'?
             DriverPursuitNavigation.follow(
                 this.city,car,waypoint,route,dt):null;
-        const wanted = car.isPolice && felony > 25;
+        // CP09/R90: o nível de procurado define quais viaturas respondem.
+        const wanted = car.isPolice && felony > 25 &&
+            (typeof DriverPoliceDispatch==='undefined' ||
+                DriverPoliceDispatch.responds(car,playerPos,felony));
         const hostile = !!car.isMafia;
         // Mafiosos seguem Tanner sem sirene nem depender de felony.
         const pursuing = wanted || hostile;
@@ -534,6 +582,12 @@ class DriverTrafficAI {
             }
         }
 
+        // R90/CP09: ultrapassagem do piloto de racha preso atrás de um
+        // veículo parado. Desvia para a lateral livre por 3 s e volta à rota.
+        if(car._cp07Rival){
+            const ovt=this.overtakeTarget(car,vehicles,dt);
+            if(ovt)target=ovt;
+        }
         const desiredHeading = Math.atan2(target.x - car.x, target.z - car.z);
         const angle = Math.atan2(
             Math.sin(desiredHeading - car.heading),
@@ -611,7 +665,9 @@ class DriverTrafficAI {
         const junctionAxis=scripted && waypoint ?
             (Math.abs(waypoint.x-car.x)>Math.abs(waypoint.z-car.z)?'x':'z') :
             route.axis;
-        const stopForRed=!pursuing && (!car.isTarget || !!scripted) &&
+        // R90: piloto de racha (corrida de rua) fura o vermelho como a
+        // polícia em perseguição; ainda para para carros e bloqueios.
+        const stopForRed=!pursuing && !car._cp07Rival && (!car.isTarget || !!scripted) &&
             (!scripted || !scripted.done) &&
             distanceToIntersection<28 && distanceToIntersection>7 &&
             this.signalApplies(car,route,!!scripted) &&

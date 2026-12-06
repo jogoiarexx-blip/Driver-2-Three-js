@@ -398,9 +398,20 @@ class DriverOpenWorld {
             this._hudClock=.25;this.refreshHUD();
         }
     }
+    restoreNpcPhysics(car){
+        if(!car||car._cp05Base==null)return;
+        car.maxSpeed=car._cp05Base.maxSpeed;car.accel=car._cp05Base.accel;
+        delete car.brakeMultiplier;delete car.gripMultiplier;
+        car._cp05Sig=null;car._cp05Base=null;
+    }
     updateFuel(){
         const g=this.game,car=g.playerCar;
+        // Carro deixado para trás volta a ser NPC com a física original.
+        if(this._tunedCar&&(this._tunedCar!==car||g.mode!=='driving')){
+            this.restoreNpcPhysics(this._tunedCar);this._tunedCar=null;
+        }
         if(g.mode!=='driving'||!car){this.lastFuelPos=null;return;}
+        this._tunedCar=car;
         const p={x:car.x,z:car.z,car};
         // Missões principais não consomem combustível: nunca quebrar a campanha.
         if(this.lastFuelPos&&this.lastFuelPos.car===car&&!g.missionActive)
@@ -412,16 +423,34 @@ class DriverOpenWorld {
             !g.missionActive)
             car.speed=Math.max(-6,Math.min(car.speed,9));
     }
+    /**
+     * CP08: perfil de dirigibilidade por carroceria (só no carro que o
+     * jogador dirige; NPCs e missões mantêm a física original).
+     * brake = força de frenagem, grip = estabilização lateral.
+     */
+    static HANDLING={
+        muscle:{brake:1,grip:1,label:'Muscle: traseira solta, freio médio'},
+        truck:{brake:.82,grip:.84,label:'Utilitário: pesado, freia longe, desliza'},
+        bus:{brake:.72,grip:.78,label:'Ônibus: muito pesado'},
+        limo:{brake:.86,grip:.9,label:'Limusine: longa e lenta nas curvas'},
+        motorcycle:{brake:1.12,grip:1.18,label:'Moto: ágil e precisa'},
+        police:{brake:1.1,grip:1.06,label:'Viatura: freios e suspensão reforçados'}
+    };
+    static handlingFor(car){
+        if(car?.isPolice)return this.HANDLING.police;
+        return this.HANDLING[car?.bodyStyle]||this.HANDLING.muscle;
+    }
     applyUpgrades(car){
         if(!car||car.isPolice&&car!==this.game.playerCar)return;
         const u=this.economy.state.upgrades;
-        const sig=[u.engine||0,u.brakes||0,u.suspension||0].join(',');
+        const sig=[u.engine||0,u.brakes||0,u.suspension||0,car.bodyStyle,!!car.isPolice].join(',');
         if(car._cp05Sig===sig)return;
         if(car._cp05Base==null)car._cp05Base={maxSpeed:car.maxSpeed,accel:car.accel};
         car.maxSpeed=car._cp05Base.maxSpeed*(1+.05*(u.engine||0));
         car.accel=car._cp05Base.accel*(1+.08*(u.engine||0));
-        car.brakeMultiplier=1+.12*(u.brakes||0);
-        car.gripMultiplier=1+.1*(u.suspension||0);
+        const hp=DriverOpenWorld.handlingFor(car);
+        car.brakeMultiplier=hp.brake*(1+.12*(u.brakes||0));
+        car.gripMultiplier=hp.grip*(1+.1*(u.suspension||0));
         car._cp05Sig=sig;
     }
     static propertyCatalog(){
@@ -722,7 +751,8 @@ class DriverOpenWorld {
         const box=document.createElement('div');
         box.id='ow-hud';
         box.innerHTML='<div id="ow-money"><span id="ow-balance">$500</span>'+
-            '<span id="ow-wanted" title="Nível de procurado" style="color:#f87171;font-size:13px;letter-spacing:1px"></span>'+
+            '<span><span id="ow-wanted" title="Nível de procurado" style="color:#f87171;font-size:13px;letter-spacing:1px"></span>'+
+            '<b id="ow-wanted-state" style="font:800 9px sans-serif;color:#93c5fd;margin-left:3px"></b></span>'+
             '<small id="ow-fuel-label" style="color:#94a3b8;font:700 10px sans-serif">⛽ 100%</small></div>'+
             '<div id="ow-fuel"><i id="ow-fuel-bar" style="width:100%"></i></div>';
         if(panel)panel.insertBefore(box,panel.firstChild);
@@ -772,6 +802,12 @@ class DriverOpenWorld {
         if(this.el.wanted.textContent!==st)this.el.wanted.textContent=st;
         this.el.wanted.style.opacity=stars?'1':'.35';
         this.el.wanted.classList.toggle('ow-hot',stars>=2);
+        // CP09: situação da perseguição informada pelo rádio policial.
+        const radio=this.game.policeRadio?.status;
+        const label=stars?(radio==='seen'?' AVISTADO':' BUSCA'):'';
+        this.el.wanted.title='Nível de procurado'+label;
+        const wl=document.getElementById('ow-wanted-state');
+        if(wl&&wl.textContent!==label)wl.textContent=label;
         const j=this.job,t=this.navTarget();
         this.el.jobBox.classList.toggle('ow-hidden',!t||!this.hudVisible());
         if(t){
@@ -782,6 +818,9 @@ class DriverOpenWorld {
                 txt=D.icon+' '+(stg?.text||'')+' • '+m+' m • '+Math.max(0,Math.ceil(j.timeLeft))+' s';
                 if(stg?.kind==='drift')txt=D.icon+' Drift: '+Math.round(j.score||0)+'/'+stg.need+' • '+Math.max(0,Math.ceil(j.timeLeft))+' s';
                 if(stg?.kind==='escape')txt=D.icon+' Despiste a polícia • '+stars+'★ • '+Math.max(0,Math.ceil(j.timeLeft))+' s';
+                const race=DriverSideActivities.raceStanding(j,p);
+                if(race)txt=D.icon+' '+race.position+'º LUGAR • '+(stg?.text||'')+' • '+m+' m • '+
+                    (race.out?'rival abandonou':'rival a '+race.rival+' m da chegada');
                 if(stg?.kind==='ram')txt=D.icon+' Suspeito a '+m+' m • dano '+Math.round(stg.car.damage||0)+'/'+stg.need+' • '+Math.max(0,Math.ceil(j.timeLeft))+' s';
             }else txt='📍 '+t.label+' • '+m+' m';
             if(this.el.jobBox.textContent!==txt)this.el.jobBox.textContent=txt;
@@ -928,11 +967,13 @@ class DriverOpenWorld {
                     F(Math.round(DriverOpenWorld.UPGRADE_PRICES[lvl]*disc)),lvl>=3));
             }
             if(disc<1)b+='<small>Desconto de dono da oficina de Havana aplicado.</small>';
+            if(car)b+='<small>Dirigibilidade atual: '+DriverOpenWorld.handlingFor(car).label+'.</small>';
         }else if(p.type==='concessionaria'){
             const garage=this.game.tannerGarage;
             b+=`<small>Garagem: ${garage?.cars.length||0}/${this.garageCapacity()} vagas. Carros comprados vão para a garagem de Tanner.</small>`;
             for(const m of DriverOpenWorld.DEALER){
-                b+=row(`<b>${m.name}</b> <small>${F(m.price)}</small><br><small>${m.info} Vel. ${m.maxSpeed} • Acel. ${m.accel}</small>`,
+                const hp=DriverOpenWorld.HANDLING[m.bodyStyle]||DriverOpenWorld.HANDLING.muscle;
+                b+=row(`<b>${m.name}</b> <small>${F(m.price)}</small><br><small>${m.info} Vel. ${m.maxSpeed} • Acel. ${m.accel} • Freio ${Math.round(hp.brake*100)}% • Aderência ${Math.round(hp.grip*100)}%</small>`,
                     `<select data-color="${m.model}" style="color:#0f172a;font-size:11px">${DriverOpenWorld.COLORS.map(([n,h])=>`<option value="${h}">${n}</option>`).join('')}</select> `+
                     btn('buyCar',m.model,'Comprar',!e.canAfford(m.price)));
             }

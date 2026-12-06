@@ -6,6 +6,15 @@
 
 > **REGRA DE USO:** A partir de cada revisão, consultar os P0 abertos, escolher uma causa estrutural, reproduzir ANTES, aplicar correção, executar testes DEPOIS, registrar evidência e atualizar este arquivo no mesmo commit. Não trocar [ ] por [x] com base apenas em código presente ou teste simulado. Preservar tarefas concluídas como histórico, não simplesmente apagá-las.
 
+### R90 — Polícia por nível, corrida contra IA, dirigibilidade (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
+
+- [x] CP09: despacho por estrelas, rádio, perda de contato/redução gradual, sem teletransporte, civis encostam, ultrapassagem e recuperação de rota (rival).
+- [x] CP07: 15/15 (corrida de rua contra IA).
+- [x] CP08 parcial: perfis de freio/aderência por carroceria no carro do jogador.
+- [x] Bug: meia-volta no `DriverPursuitNavigation.plan` corrigida (regressões de missão aprovadas).
+- [ ] Ultrapassagem para civis comuns; reforços policiais externos; CP02, CP03, CP10, CP11; hardware real.
+Relatório: `docs/EXPANSAO-R90-POLICIA-CORRIDA.md`.
+
 ### R89 — Atividades, mapa ampliável, rota A*, HUD e otimização (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
 
 - [x] CP07: 13 atividades modulares + colecionáveis + contratos (14/15). [ ] Corrida contra IA.

@@ -1721,11 +1721,19 @@
                     if (vehicle === this.playerCar || vehicle.missionParked || vehicle.isSecret ||
                         vehicle===this.policeDoorTransition?.vehicle ||
                         vehicle===this.vehicleMountTransition?.vehicle) continue;
-                    const controls = this.trafficAI.getInput(
+                    let controls = this.trafficAI.getInput(
                         vehicle, dt, this.vehicles, playerPos, this.felony
                     );
+                    // CP09: civis encostam para a viatura em perseguição passar.
+                    if(typeof DriverPoliceDispatch!=='undefined' &&
+                        DriverPoliceDispatch.shouldYield(vehicle,this.vehicles,this.felony))
+                        controls=DriverPoliceDispatch.yieldControls(vehicle,controls);
                     vehicle.updatePhysics(dt, controls, this.city, this.effects, this.audio, false);
                 }
+                // CP09: rádio entre viaturas engajadas (avistamento compartilhado).
+                if(typeof DriverPoliceDispatch!=='undefined')
+                    this.policeRadio=DriverPoliceDispatch.radio(this.policeRadio||{},
+                        this.vehicles,this.trafficAI.policeMemory,playerPos,this.felony,dt);
 
                 // Separação respeita paredes; colisão usa a massa dos veículos
                 // e um cooldown por par para não aplicar dano a cada quadro.

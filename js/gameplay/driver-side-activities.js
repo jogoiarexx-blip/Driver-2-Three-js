@@ -43,10 +43,12 @@ class DriverSideActivities {
         drift:{label:'Desafio de drift',icon:'🌀',desc:'Some 900 pontos de derrapagem em 45 s.',need:'car',difficulty:2,
             base:200,perMeter:0},
         estacionamento:{label:'Desafio de estacionamento',icon:'🅿',desc:'Pare alinhado dentro da vaga.',need:'car',difficulty:2,
-            base:160,perMeter:0}
+            base:160,perMeter:0},
+        corrida:{label:'Corrida de rua',icon:'🏁',desc:'Vença um piloto da IA por 4 checkpoints.',need:'car',difficulty:3,
+            base:420,perMeter:.6}
     };
     static ORDER=['taxi','pizza','transporte','contrarrelogio','recuperacao','guincho',
-        'ambulancia','vip','perseguicao','fuga','turismo','drift','estacionamento'];
+        'ambulancia','vip','perseguicao','fuga','turismo','drift','estacionamento','corrida'];
 
     static pay(type,meters,timeLeft,quality=1){
         const d=this.DEF[type];
@@ -197,6 +199,29 @@ class DriverSideActivities {
             job.stages=[{kind:'park',id:'deliver',target:P(s),heading:along,
                 text:'Estacione alinhado na vaga',time:this.travelTime(Math.hypot(s.lx-pos.x,s.lz-pos.z),10,35)}];
             break;}
+        case 'corrida':{
+            if(typeof DriverPursuitNavigation==='undefined')return err('Navegação indisponível.');
+            const rivals=this.civilianCars(g,pos,12,90).filter(v=>v.bodyStyle!=='truck');
+            if(!rivals.length)return err('Nenhum piloto por perto para desafiar.');
+            const rival=rivals.sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
+            let from=pos,prev=null;const cps=[];
+            for(let i=0;i<4;i++){
+                const c=spot(from,100,190,prev);if(!c)break;
+                cps.push(c);job.meters+=Math.hypot(c.lx-from.x,c.lz-from.z);from=P(c);prev=c;
+            }
+            if(cps.length<4)return err('Circuito indisponível aqui.');
+            // O rival segue o caminho A* pelas ruas, ponto a ponto.
+            const route=this.racePath(g.city,{x:rival.x,z:rival.z},cps.map(P));
+            if(!route)return err('O rival não tem rota até o circuito.');
+            const way=route.way;job.rivalCpEnds=route.ends;
+            rival.scriptedDrive={waypoints:way,index:0,done:false,
+                maxSpeed:Math.min(31,Math.max(24,(rival.maxSpeed||40)*.62)),waitSeconds:3};
+            rival._cp07Rival=true;
+            job.rival=rival;job.rivalStart={x:rival.x,z:rival.z};
+            job.stages=cps.map((c,i)=>({kind:'goto',id:i<3?'checkpoint':'deliver',target:P(c),
+                hold:0,radius:11,maxSpeed:Infinity,text:'Corrida: checkpoint '+(i+1)+'/4'}));
+            job.timeLeft=this.travelTime(job.meters,9,40);
+            break;}
         default:return err('Atividade desconhecida.');
         }
         if(!job.stages.length)return err('Atividade indisponível aqui.');
@@ -217,8 +242,145 @@ class DriverSideActivities {
         return Math.abs(d);
     }
     /** Libera carros alterados pela atividade. */
+    /**
+     * Rota do rival por vários checkpoints. O A* parte do cruzamento mais
+     * próximo, que pode ficar ATRÁS do carro: nesse caso o 1º nó é
+     * descartado (evita meia-volta e corte de esquina fora da faixa).
+     */
+    static trimPath(path,from){
+        if(!path||path.length<2||path.keepFirst)return path;
+        const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+        return d(from,path[1])<=d(path[0],path[1])+2?path.slice(1):path;
+    }
+    /** Chave do trecho de rua (entre dois cruzamentos) que contém o ponto. */
+    static edgeKeyAt(x,z,step=80){
+        const gx=Math.round(x/step)*step,gz=Math.round(z/step)*step;
+        if(Math.abs(x-gx)<=Math.abs(z-gz)){
+            const z0=Math.floor(z/step)*step;return gx+','+z0+'|'+gx+','+(z0+step);
+        }
+        const x0=Math.floor(x/step)*step;return x0+','+gz+'|'+(x0+step)+','+gz;
+    }
+    static edgeKey(a,b){
+        const [p,q]=(a.x<b.x||a.x===b.x&&a.z<b.z)?[a,b]:[b,a];
+        return p.x+','+p.z+'|'+q.x+','+q.z;
+    }
+    /**
+     * CP09 "recuperar rotas quando bloqueado": A* na grade viária real
+     * (mesmas arestas de DriverPursuitNavigation) evitando trechos
+     * marcados como engarrafados.
+     */
+    static planAvoiding(city,from,goal,avoid){
+        const N=DriverPursuitNavigation,STEP=N.STEP;
+        if(!avoid||!avoid.size)return N.plan(city,from,goal);
+        const limit=Math.min(N.LIMIT,Math.max(80,Number(city.roadExtent)||N.LIMIT));
+        const snap=v=>Math.max(-limit,Math.min(limit,Math.round(v/STEP)*STEP));
+        let start={x:snap(from.x),z:snap(from.z)};const end={x:snap(goal.x),z:snap(goal.z)};
+        // Carro DENTRO de um trecho engarrafado: partir do cruzamento que
+        // fica atrás dele (meia-volta), nunca atravessar o bloqueio.
+        let behind=false;
+        const here=this.edgeKeyAt(from.x,from.z,STEP);
+        if(avoid.has(here)&&Number.isFinite(from.heading)){
+            const [a,b]=here.split('|').map(t=>{const [x,z]=t.split(',').map(Number);return {x,z};});
+            const fx=Math.sin(from.heading),fz=Math.cos(from.heading);
+            const dot=n=>(n.x-from.x)*fx+(n.z-from.z)*fz;
+            start=dot(a)<dot(b)?a:b;behind=true;
+        }
+        const key=n=>n.x+','+n.z;
+        const g=new Map([[key(start),0]]),prev=new Map(),nodes=new Map([[key(start),start]]);
+        const open=[{n:start,f:0}],closed=new Set();let found=false;
+        while(open.length&&closed.size<200){
+            open.sort((a,b)=>a.f-b.f);
+            const cur=open.shift().n,k=key(cur);
+            if(closed.has(k))continue;
+            if(k===key(end)){found=true;break;}
+            closed.add(k);
+            for(const [dx,dz] of [[STEP,0],[-STEP,0],[0,STEP],[0,-STEP]]){
+                const nx={x:cur.x+dx,z:cur.z+dz},nk=key(nx);
+                if(Math.abs(nx.x)>limit||Math.abs(nx.z)>limit||closed.has(nk))continue;
+                if(avoid.has(this.edgeKey(cur,nx))||!N.edge(city,cur,nx))continue;
+                const cost=g.get(k)+STEP;
+                if(cost>=(g.get(nk)??Infinity))continue;
+                g.set(nk,cost);prev.set(nk,k);nodes.set(nk,nx);
+                open.push({n:nx,f:cost+Math.abs(nx.x-end.x)+Math.abs(nx.z-end.z)});
+            }
+        }
+        if(!found)return null;
+        const path=[];let c=key(end);
+        while(c!==key(start)){path.push(nodes.get(c));c=prev.get(c);if(!c)return null;}
+        path.push(start);path.reverse();path.push({x:goal.x,z:goal.z});
+        if(behind)path.keepFirst=true;
+        return path;
+    }
+    static racePath(city,from,targets,avoid=null){
+        const way=[],ends=[];let a=from;
+        for(const t of targets){
+            const path=this.trimPath(this.planAvoiding(city,a,t,avoid),a);
+            if(!path)return null;
+            way.push(...path.map(n=>({x:n.x,z:n.z})));ends.push(way.length-1);a=t;
+        }
+        return {way,ends};
+    }
+    /**
+     * Vigia do rival: parado >3 s após a largada (batida, carro na frente),
+     * replaneja a partir da posição atual até os checkpoints restantes.
+     * Nunca teletransporta. 3 falhas seguidas = rival abandona.
+     */
+    static watchRival(ow,job,dt){
+        const r=job.rival,sd=r?.scriptedDrive;
+        if(!sd||sd.done||job.rivalOut||(sd.waitSeconds||0)>0)return;
+        // Progresso real (distância restante até a chegada), não velocidade:
+        // ir e voltar tentando ultrapassar também é estar travado.
+        const left=this.raceStanding(job,{x:0,z:0})?.rival;
+        if(job.rivalBest==null||left<job.rivalBest-8){
+            job.rivalBest=left;job.rivalStill=0;return;
+        }
+        job.rivalStill=(job.rivalStill||0)+dt;
+        if(job.rivalStill<4)return;
+        job.rivalStill=0;job.rivalBest=null;
+        r._ovt=null;
+        // O trecho onde o rival travou entra na lista de engarrafados.
+        job.avoid=job.avoid||new Set();
+        job.avoid.add(this.edgeKeyAt(r.x,r.z));
+        const next=(job.rivalCpEnds||[]).findIndex(e=>e>=sd.index);
+        const rest=job.stages.slice(Math.max(0,next)).map(s=>s.target);
+        // Dá ré curta antes de seguir pela rota alternativa.
+        const rt=ow.game.trafficAI?.routes?.get?.(r);if(rt)rt.reverseTimer=.8;
+        const route=rest.length?this.racePath(ow.game.city,{x:r.x,z:r.z,heading:r.heading},rest,job.avoid):null;
+        if(!route){
+            job.rivalFails=(job.rivalFails||0)+1;
+            if(job.rivalFails>=3){job.rivalOut=true;delete r.scriptedDrive;r._cp07Rival=false;}
+            return;
+        }
+        job.rivalFails=0;job.rivalReplans=(job.rivalReplans||0)+1;
+        sd.waypoints=route.way;sd.index=0;
+        const offset=job.stages.length-rest.length;
+        job.rivalCpEnds=[...Array(offset).fill(-1),...route.ends];
+        // Referência para medir avanço depois do desvio (rota mais longa).
+        job.rivalLeftAtReplan=this.raceStanding(job,{x:0,z:0})?.rival??null;
+        r.missionNavigation=null;
+        if(rt)rt.missionNavigation=null;
+    }
+    /** Distâncias restantes (m) do jogador e do rival na corrida. */
+    static raceStanding(job,pos){
+        if(!job?.rival)return null;
+        let me=0,prev=pos;
+        for(let i=job.index;i<job.stages.length;i++){
+            const t=job.stages[i].target;me+=Math.hypot(t.x-prev.x,t.z-prev.z);prev=t;
+        }
+        const r=job.rival,sd=r.scriptedDrive;
+        if(job.rivalOut)return {me:Math.round(me),rival:null,position:1,out:true};
+        let them=0;prev={x:r.x,z:r.z};
+        if(sd&&!sd.done)for(let i=sd.index;i<sd.waypoints.length;i++){
+            const w=sd.waypoints[i];them+=Math.hypot(w.x-prev.x,w.z-prev.z);prev=w;
+        }
+        return {me:Math.round(me),rival:Math.round(them),position:me<=them?1:2};
+    }
     static release(job){
         if(!job)return;
+        if(job.rival){
+            const r=job.rival;
+            if(r._cp07Rival){delete r.scriptedDrive;r._cp07Rival=false;r._ovt=null;}
+        }
         if(job.target){
             if(job.type!=='perseguicao')job.target.missionParked=false;
             job.target._cp07Suspect=false;job.target._cp07Towed=false;
@@ -242,6 +404,14 @@ class DriverSideActivities {
             }else job.away=0;
         }
         if(job.car&&(job.car.damage||0)>=100)return {event:'fail',text:'Veículo destruído: atividade perdida.'};
+        if(job.rival&&!job.rivalOut){
+            this.watchRival(ow,job,dt);
+        }
+        if(job.rival&&!job.rivalOut){
+            if(!job.rival.root?.parent)return {event:'fail',text:'O rival abandonou a corrida.'};
+            if(job.rival.scriptedDrive?.done)
+                return {event:'fail',text:'🏁 O rival cruzou a chegada primeiro.'};
+        }
         if(job.target&&s.kind!=='ram'&&!job.target.root?.parent)
             return {event:'fail',text:'O carro alvo sumiu: atividade cancelada.'};
         // Qualidade: frágeis (ambulância, VIP) perdem valor com batidas/excesso.

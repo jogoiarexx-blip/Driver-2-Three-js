@@ -96,6 +96,13 @@ class DriverPursuitNavigation {
         }
         path.push(start);
         path.reverse();
+        // R90: o cruzamento mais próximo pode ficar ATRÁS do veículo.
+        // Sem este corte o carro dava meia-volta até ele e retornava.
+        // Só pula se o trecho direto até o nó seguinte for dirigível.
+        if(path.length>=2&&
+            this.distance(from,path[1])<=this.distance(path[0],path[1])+2&&
+            this.clear(city,from,path[1]))
+            path.shift();
         path.push(goal);
         return path;
     }

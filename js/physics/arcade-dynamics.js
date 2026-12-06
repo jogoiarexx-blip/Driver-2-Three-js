@@ -48,7 +48,7 @@ class DriverArcadePhysics {
         } else if (forwardThrottle < 0) {
             // CP05: melhoria de freios da oficina (padrão 1 = original).
             const brakeUp = Number.isFinite(vehicle.brakeMultiplier) ?
-                this.clamp(vehicle.brakeMultiplier, 1, 1.5) : 1;
+                this.clamp(vehicle.brakeMultiplier, 0.7, 1.5) : 1;
             vehicle.speed -= vehicle.accel * (vehicle.speed > 1 ? 1.95 * brakeUp : 0.78) * dt;
         } else {
             vehicle.speed *= Math.exp(-0.85 * dt);
@@ -84,7 +84,7 @@ class DriverArcadePhysics {
             this.response(slide ? 4.4 : (wetRoad ? 4.3 : 8.5) *
                 // CP05: suspensão melhorada estabiliza mais rápido.
                 (Number.isFinite(vehicle.gripMultiplier) ?
-                    this.clamp(vehicle.gripMultiplier, 1, 1.4) : 1), dt);
+                    this.clamp(vehicle.gripMultiplier, 0.7, 1.4) : 1), dt);
         vehicle.isBurnout = burnoutKey && (forwardThrottle > 0 || steerInput !== 0);
         // Curvas rápidas também devem cantar pneu, sem exigir Shift.
         const fastCorner = absSpeed > 22 &&

@@ -63,7 +63,27 @@ Sedã 1978, Caminhonete antiga, Motocicleta 350, Furgão de entregas, Caminhonet
 | Turismo | qualquer | ★ | 3 paradas de 3 s |
 | Drift | qualquer | ★★ | 900 pontos em 45 s |
 | Estacionamento | qualquer | ★★ | parar alinhado na vaga |
+| Corrida de rua | qualquer | ★★★ | vencer piloto da IA em 4 checkpoints |
 Colecionáveis: 6 por cidade, $250 cada + $1.000 pela coleção.
+
+## Polícia (R90)
+| Estrelas | Felony | Viaturas que respondem | Extra |
+|---|---|---|---|
+| ★ | 1–20 | até 110 m | — |
+| ★★ | 21–40 | até 200 m | perseguição a partir de felony 26 |
+| ★★★ | 41–60 | até 320 m | — |
+| ★★★★/★★★★★ | 61–100 | todas | bloqueios móveis (felony ≥ 70) |
+Rádio repassa avistamentos; sem visão de ninguém o procurado cai aos poucos. Civis encostam.
+
+## Dirigibilidade (R90)
+| Carroceria | Freio | Aderência |
+|---|---|---|
+| Muscle | 100% | 100% |
+| Utilitário | 82% | 84% |
+| Ônibus | 72% | 78% |
+| Limusine | 86% | 90% |
+| Moto | 112% | 118% |
+| Viatura | 110% | 106% |
 
 ## Controles novos
 - **Tab** ou 🗺: mapa ampliável (clique = destino; rota pelas ruas).

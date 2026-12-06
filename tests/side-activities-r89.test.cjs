@@ -24,8 +24,8 @@ function world(extra={}){
 const drive=(w,t)=>{w.player.x=t.x;w.player.z=t.z;w.player.speed=0;};
 function run(w,job,dt=.1,n=40){let r={};for(let i=0;i<n;i++){r=SA.update(w.ow,job,dt);if(r.event)return r;}return r;}
 
-test('13 atividades registradas, cada uma com condição, objetivo, dificuldade e recompensa',()=>{
-    assert.equal(SA.ORDER.length,13);
+test('14 atividades registradas, cada uma com condição, objetivo, dificuldade e recompensa',()=>{
+    assert.equal(SA.ORDER.length,14);
     for(const k of SA.ORDER){
         const d=SA.DEF[k];
         assert(d&&d.label&&d.desc&&d.icon,k);
