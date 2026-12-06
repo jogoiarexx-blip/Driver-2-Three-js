@@ -27,6 +27,11 @@ on:
       - 'js/gameplay/driver-open-world.js'
       - 'js/render/driver-graphics-quality.js'
       - 'tests/open-world-economy*.cjs'
+      - 'js/police/police-dispatch.js'
+      - 'js/traffic/traffic-ai.js'
+      - 'js/traffic/pursuit-navigation.js'
+      - 'tests/police-race-*r90*.cjs'
+      - '.github/workflows/open-world-r88.yml'
 permissions:
   contents: read
 jobs:
