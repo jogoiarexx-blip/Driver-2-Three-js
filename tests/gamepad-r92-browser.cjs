@@ -44,23 +44,21 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
     await set(()=>{__pad.buttons[7]={pressed:false,value:0};__pad.axes[0]=0});
     await page.waitForTimeout(300);
     assert.equal((await read()).th,undefined);
-    // Start pausa, Start despausa
-    await set(()=>{__pad.buttons[9]={pressed:true,value:1}});await page.waitForTimeout(250);
-    await set(()=>{__pad.buttons[9]={pressed:false,value:0}});await page.waitForTimeout(250);
+    const tap = async (button) => {
+        await page.evaluate(i=>{__pad.buttons[i]={pressed:true,value:1}},button);
+        await page.waitForFunction(i=>DriverGame.gamepad.prev[i]===true,button);
+        await page.evaluate(i=>{__pad.buttons[i]={pressed:false,value:0}},button);
+        await page.waitForFunction(i=>DriverGame.gamepad.prev[i]===false,button);
+    };
+    await tap(9);
     assert.equal((await read()).paused,true,'Start pausa');
-    await set(()=>{__pad.buttons[9]={pressed:true,value:1}});await page.waitForTimeout(250);
-    await set(()=>{__pad.buttons[9]={pressed:false,value:0}});await page.waitForTimeout(250);
+    await tap(9);
     assert.equal((await read()).paused,false,'Start retoma');
-    // Select abre/fecha o mapa; B fecha
-    await set(()=>{__pad.buttons[8]={pressed:true,value:1}});await page.waitForTimeout(250);
-    await set(()=>{__pad.buttons[8]={pressed:false,value:0}});await page.waitForTimeout(250);
+    await tap(8);
     assert.equal(await page.evaluate(()=>!!DriverGame.worldMap.open),true,'Select abre o mapa');
-    await set(()=>{__pad.buttons[1]={pressed:true,value:1}});await page.waitForTimeout(300);
-    await set(()=>{__pad.buttons[1]={pressed:false,value:0}});await page.waitForTimeout(250);
+    await tap(1);
     assert.equal(await page.evaluate(()=>!!DriverGame.worldMap.open),false,'B fecha o mapa');
-    // L3 abre o painel de comércio
-    await set(()=>{__pad.buttons[10]={pressed:true,value:1}});await page.waitForTimeout(250);
-    await set(()=>{__pad.buttons[10]={pressed:false,value:0}});await page.waitForTimeout(250);
+    await tap(10);
     assert.equal(await page.evaluate(()=>!!DriverGame.openWorld.panel),true,'L3 abre o painel K');
     // Desconexão libera entradas
     assert.deepEqual(errors,[],'sem erros de página');
