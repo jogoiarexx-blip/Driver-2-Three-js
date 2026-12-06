@@ -18,7 +18,11 @@ const base=(process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/').replace(/\/?$/,
   await page.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
   await page.waitForFunction(()=>window.DriverBoot&&window.THREE);
   await page.evaluate(()=>window.DriverBoot.start('ride'));
-  await page.waitForFunction(()=>window.DriverGame?.city?.ready&&window.DriverBoot.sessionReady&&DriverGame.weaponR95);
+  await page.waitForFunction(()=>{
+   const game=window.DriverGame;
+   return game?.city?.ready&&window.DriverBoot.sessionReady&&game.weaponR95&&
+    game.openWorld?.places.some(place=>place.interior&&place.out);
+  });
   const r=await page.evaluate(async()=>{
    const g=DriverGame,W=g.weaponR95,T=g.tanner,c=g.city,out={};
    const calls={};for(const k of ['playGunshot','playGunDraw','playGunReload','playFootstep','playShopBell','setRoomTone','playGunDryFire'])
@@ -44,7 +48,7 @@ const base=(process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/').replace(/\/?$/,
    W.toggle();out.holstered=!W.drawn;
    // sacar e entrar no local: guarda automaticamente, sem permitir sacar lá dentro
    W.toggle();
-   const pl=g.openWorld.places.find(p=>p.interior);
+   const pl=g.openWorld.places.find(p=>p.interior&&p.out);
    T.setPosition(pl.out.x,0,pl.out.z,0);
    g.enterInterior(g.city.interiorAt(pl.out.x,pl.out.z));
    out.autoHolster=!W.drawn;out.noDrawInside=W.toggle()===false&&!W.drawn;
