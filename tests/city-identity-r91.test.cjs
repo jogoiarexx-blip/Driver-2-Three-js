@@ -73,3 +73,17 @@ test('IA distante escalonada sem tocar polícia, alvos e missões',()=>{
     const h=read('index.html');
     assert(h.indexOf('regional-city-identity-r91.js')<h.indexOf('world/city-builder.js'));
 });
+test('civil keeps its bypass until it has cleared the wreck',()=>{
+    const AI=vm.runInNewContext(read('js/traffic/traffic-ai.js')+'\nDriverTrafficAI');
+    const ai=Object.create(AI.prototype);
+    ai.city={isWaterAt:()=>false,isPointBlocked:()=>false};
+    const car={x:0,z:0,heading:0,speed:0};
+    const wreck={x:0,z:10,heading:0,speed:0,damage:80};
+    const vehicles=[car,wreck];
+    assert(ai.overtakeTarget(car,vehicles,1.3,AI.deadObstacle));
+    assert(ai.overtakeTarget(car,vehicles,3.1,AI.deadObstacle));
+    assert(ai.overtakeTarget(car,vehicles,.1,AI.deadObstacle));
+    car.z=20;
+    assert.equal(ai.overtakeTarget(car,vehicles,.1,AI.deadObstacle),null);
+    assert.equal(car._ovt.time,0);
+});

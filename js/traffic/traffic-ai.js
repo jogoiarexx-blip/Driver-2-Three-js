@@ -375,8 +375,12 @@ class DriverTrafficAI {
         const axis=st.time>0&&st.dir?st.dir:{fx:Math.sin(car.heading),fz:Math.cos(car.heading)};
         const fx=axis.fx, fz=axis.fz, lx=fz, lz=-fx;   // vetor lateral
         if (st.time>0) {
-            st.time-=Math.max(0,dt||0);
+            st.time=Math.max(0,st.time-Math.max(0,dt||0));
             const along=(car.x-st.ox)*fx+(car.z-st.oz)*fz;
+            if (filter && (along>=st.clearAfter || !vehicles.includes(st.ignore))) {
+                st.time=0;
+                return null;
+            }
             const base=Math.max(0,along)+12;
             return {x:st.ox+fx*base+lx*st.side*4.5, z:st.oz+fz*base+lz*st.side*4.5};
         }
@@ -398,7 +402,10 @@ class DriverTrafficAI {
                 }
             }
             if (clear) {
-                st.side=side;st.time=3;st.blocked=0;
+                // A civilian starts from a stop and can yield during the pass.
+                // Keep its lane offset until it clears the wreck or times out.
+                st.side=side;st.time=filter?7:3;st.blocked=0;
+                st.clearAfter=filter?(blocker.x-car.x)*fx+(blocker.z-car.z)*fz+9:0;
                 st.dir={fx,fz};st.ox=car.x;st.oz=car.z;st.ignore=blocker;
                 st.count=(st.count||0)+1;
                 return {x:car.x+fx*12+lx*side*4.5, z:car.z+fz*12+lz*side*4.5};

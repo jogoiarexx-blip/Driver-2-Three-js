@@ -5,8 +5,8 @@ const DIR='qa-artifacts';fs.mkdirSync(DIR,{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1152,height:720}}),errors=[],requests=[],reports=[];
  const hasBusAsset=fs.existsSync('assets/vehicles/onibus escolar.glb');
- const verifyIds=['pickup-new','pickup-old','motorcycle',...(hasBusAsset?['school-bus']:[])];
- page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(/caminhonete|moto-otimizada|barco%20de%20pesca|onibus%20escolar/.test(r.url()))requests.push(r.url());});
+ const verifyIds=['pickup-new','pickup-old','cargo-van','motorcycle',...(hasBusAsset?['school-bus']:[])];
+ page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(/caminhonete|moto-otimizada|barco%20de%20pesca|onibus%20escolar|Van_Rustica_Otimizada_23MB/.test(r.url()))requests.push(r.url());});
  page.setDefaultTimeout(120000);
  try{
   await page.addInitScript(()=>localStorage.setItem('driver2-menu-preferences-v1',JSON.stringify({models:false,scanlines:false,reducedMotion:true})));
@@ -73,7 +73,7 @@ const DIR='qa-artifacts';fs.mkdirSync(DIR,{recursive:true});
    await page.evaluate(()=>window.DriverGame.freeVehicleAssets.toggle());
    await page.waitForFunction(ids=>window.DriverGame.vehicles.filter(v=>ids.includes(v.uploadedModel)).every(v=>v._uploadedCustomModel===v.uploadedModel),verifyIds);
   }
-  assert.equal(requests.length,5,'Cinco GLBs conhecidos são solicitados no máximo uma vez durante trocas de mapa');assert.equal(new Set(requests).size,5);assert.equal(errors.length,0,errors.join('\n'));
+  assert.equal(requests.length,verifyIds.length+1,'Cada modelo da frota e o barco são solicitados uma vez durante as trocas de mapa');assert.equal(new Set(requests).size,requests.length);assert.equal(errors.length,0,errors.join('\n'));
   fs.writeFileSync(`${DIR}/uploaded-vehicles-report.json`,JSON.stringify({status:'PASS',reports,requests,errors},null,2));console.log(JSON.stringify({status:'PASS',reports,downloads:requests.length}));
  }catch(error){console.error('DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>{const g=window.DriverGame;return {city:g?.currentCityKey,enabled:g?.freeVehicleAssets.enabled,states:g?.freeVehicleAssets.uploaded.states,vehicles:g?.vehicles.filter(v=>v.uploadedModel).map(v=>({id:v.uploadedModel,applied:v._uploadedCustomModel,custom:v._userCustomModel})),errors:[]};}).catch(()=>({unavailable:true}))));throw error;}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
