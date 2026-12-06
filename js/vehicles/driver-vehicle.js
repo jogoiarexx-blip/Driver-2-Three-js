@@ -505,6 +505,18 @@
                 this.hoodPivot = null;
                 this.trunkPivot = null;
                 this._cc0ModelApplied = shared;
+                // R92: portas articuladas também nos modelos GLB.
+                if(!bike&&typeof DriverVehicleDoorsR58!=='undefined'&&
+                    DriverVehicleDoorsR58.attachSized){
+                    try{
+                        DriverVehicleDoorsR58.attachSized(this,
+                            DriverVehicleDoorsR58.estimatePaint(modelScene,this.color),{
+                            halfW:size.x*(bus?sx:scale)/2,
+                            halfL:size.z*(bus||limo?sz:scale)/2,
+                            height:size.y*(bus?sy:scale),
+                            y0:modelScene.position.y+box.min.y*(bus?sy:scale)});
+                    }catch(_){}
+                }
                 if(bike)this.mountMotorcycleRider();
                 VehicleVisuals.setHeadlights(this, this.headlightsOn);
                 return true;
@@ -528,11 +540,14 @@
                     this.updateTransform();
                     return;
                 }
-                const forwardThrottle = input.up ? 1 : (input.down ? -1 : 0);
+                // R92: controle analógico (opcional); teclado/toque seguem digitais.
+                const analogT = isPlayer && Number.isFinite(input.throttleAxis) && input.throttleAxis !== 0;
+                const forwardThrottle = analogT ? input.throttleAxis : (input.up ? 1 : (input.down ? -1 : 0));
                 // Câmera Three.js atrás do carro: quando ele aponta para +Z,
                 // +X fica à ESQUERDA da tela. Preservar a sensação original
                 // de A/D; a IA usa o sentido matemático da via.
-                const steerInput = isPlayer ?
+                const analogS = isPlayer && Number.isFinite(input.steerAxis) && input.steerAxis !== 0;
+                const steerInput = analogS ? input.steerAxis : isPlayer ?
                     (input.left ? 1 : 0) - (input.right ? 1 : 0) :
                     (input.right ? 1 : 0) - (input.left ? 1 : 0);
                 const handbrake = !!input.handbrake;

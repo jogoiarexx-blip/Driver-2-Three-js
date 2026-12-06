@@ -1,0 +1,1210 @@
+{
+ "format": "Driver2ChicagoSectorValidationR92",
+ "measuredIn": "Chromium + SwiftShader (lógica real do jogo)",
+ "origin": {
+  "x": 0,
+  "z": -20
+ },
+ "roadExtent": 320,
+ "worldBounds": {
+  "minX": -560,
+  "maxX": 432,
+  "minZ": -432,
+  "maxZ": 1392
+ },
+ "sectors": 54,
+ "sectorsCertifiedForGameplay": 0,
+ "summary": {
+  "via-ligada": 20,
+  "alem-da-malha-dirigivel": 32,
+  "via-ligada-com-degrau": 1,
+  "sem-via-medida": 1
+ },
+ "sectorsDetail": [
+  {
+   "id": "00_01",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 28,
+   "buildings": 0,
+   "laneSamples": 107,
+   "laneFraction": 0.546,
+   "maxHeightStep": 0,
+   "heightPairs": 187,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -398,
+    "z": -2.7
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "00_02",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 112,
+   "buildings": 14,
+   "laneSamples": 70,
+   "laneFraction": 0.357,
+   "maxHeightStep": 0,
+   "heightPairs": 121,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -392.7,
+    "z": 74
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "00_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 42,
+   "laneFraction": 0.214,
+   "maxHeightStep": 0,
+   "heightPairs": 67,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -389.3,
+    "z": 430.7
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "00_05",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 10,
+   "laneSamples": 102,
+   "laneFraction": 0.52,
+   "maxHeightStep": 0,
+   "heightPairs": 151,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -439.1,
+    "z": 485.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "00_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 6,
+   "laneSamples": 90,
+   "laneFraction": 0.459,
+   "maxHeightStep": 0,
+   "heightPairs": 139,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -451.3,
+    "z": 571.6
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_00",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 26,
+   "buildings": 24,
+   "laneSamples": 93,
+   "laneFraction": 0.474,
+   "maxHeightStep": 0,
+   "heightPairs": 148,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -308.5,
+    "z": -135.8
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_01",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 28,
+   "buildings": 9,
+   "laneSamples": 79,
+   "laneFraction": 0.403,
+   "maxHeightStep": 0.15,
+   "heightPairs": 117,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -316,
+    "z": -34.1
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_02",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 29,
+   "buildings": 13,
+   "laneSamples": 100,
+   "laneFraction": 0.51,
+   "maxHeightStep": 0.14,
+   "heightPairs": 159,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -310.5,
+    "z": 116.3
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_03",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 12,
+   "buildings": 30,
+   "laneSamples": 80,
+   "laneFraction": 0.408,
+   "maxHeightStep": 0,
+   "heightPairs": 132,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -301.3,
+    "z": 247
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 99,
+   "laneFraction": 0.505,
+   "maxHeightStep": 0,
+   "heightPairs": 151,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -316.3,
+    "z": 358.1
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_05",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 7,
+   "laneSamples": 94,
+   "laneFraction": 0.48,
+   "maxHeightStep": 0,
+   "heightPairs": 149,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -310.7,
+    "z": 507.4
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 13,
+   "laneSamples": 64,
+   "laneFraction": 0.327,
+   "maxHeightStep": 0,
+   "heightPairs": 90,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -313.7,
+    "z": 627.8
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "01_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 18,
+   "laneSamples": 106,
+   "laneFraction": 0.541,
+   "maxHeightStep": 0,
+   "heightPairs": 168,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -311.6,
+    "z": 767.2
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_00",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 10,
+   "buildings": 16,
+   "laneSamples": 78,
+   "laneFraction": 0.398,
+   "maxHeightStep": 0,
+   "heightPairs": 115,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -164.4,
+    "z": -139.9
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_01",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 35,
+   "buildings": 16,
+   "laneSamples": 78,
+   "laneFraction": 0.398,
+   "maxHeightStep": 0,
+   "heightPairs": 116,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -166.5,
+    "z": -20.3
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_02",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 54,
+   "buildings": 36,
+   "laneSamples": 77,
+   "laneFraction": 0.393,
+   "maxHeightStep": 0,
+   "heightPairs": 119,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -169.4,
+    "z": 90.7
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_03",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 47,
+   "buildings": 24,
+   "laneSamples": 42,
+   "laneFraction": 0.214,
+   "maxHeightStep": 0.27,
+   "heightPairs": 64,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -183,
+    "z": 240.5
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 114,
+   "laneFraction": 0.582,
+   "maxHeightStep": 0,
+   "heightPairs": 181,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -186.9,
+    "z": 389.4
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_05",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 119,
+   "laneFraction": 0.607,
+   "maxHeightStep": 0,
+   "heightPairs": 192,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -170.9,
+    "z": 511
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 97,
+   "laneFraction": 0.495,
+   "maxHeightStep": 0,
+   "heightPairs": 155,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -202.6,
+    "z": 640.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 6,
+   "laneSamples": 111,
+   "laneFraction": 0.566,
+   "maxHeightStep": 0,
+   "heightPairs": 173,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -168.4,
+    "z": 772.1
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_08",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 22,
+   "laneSamples": 109,
+   "laneFraction": 0.556,
+   "maxHeightStep": 0,
+   "heightPairs": 164,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -195.7,
+    "z": 891.1
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_09",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 5,
+   "laneSamples": 95,
+   "laneFraction": 0.485,
+   "maxHeightStep": 0,
+   "heightPairs": 152,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -169.2,
+    "z": 1022.9
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_10",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 110,
+   "laneFraction": 0.561,
+   "maxHeightStep": 0,
+   "heightPairs": 182,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -171.9,
+    "z": 1162.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "02_11",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 56,
+   "laneFraction": 0.286,
+   "maxHeightStep": 0,
+   "heightPairs": 94,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -139.3,
+    "z": 1275.1
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_00",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 30,
+   "laneSamples": 104,
+   "laneFraction": 0.531,
+   "maxHeightStep": 0.28,
+   "heightPairs": 159,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -34.8,
+    "z": -154.6
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_01",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 22,
+   "buildings": 13,
+   "laneSamples": 95,
+   "laneFraction": 0.485,
+   "maxHeightStep": 1.3,
+   "heightPairs": 144,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -38.2,
+    "z": -6.2
+   },
+   "verdict": "via-ligada-com-degrau",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_02",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 22,
+   "buildings": 24,
+   "laneSamples": 104,
+   "laneFraction": 0.531,
+   "maxHeightStep": 0.55,
+   "heightPairs": 172,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -39.7,
+    "z": 90.2
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_03",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 12,
+   "laneSamples": 95,
+   "laneFraction": 0.485,
+   "maxHeightStep": 0.28,
+   "heightPairs": 141,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -43.1,
+    "z": 244.6
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 113,
+   "laneFraction": 0.577,
+   "maxHeightStep": 0,
+   "heightPairs": 179,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -47,
+    "z": 392.9
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_05",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 115,
+   "laneFraction": 0.587,
+   "maxHeightStep": 0,
+   "heightPairs": 184,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -68.7,
+    "z": 512.5
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 89,
+   "laneFraction": 0.454,
+   "maxHeightStep": 0,
+   "heightPairs": 137,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -53.1,
+    "z": 644.1
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 109,
+   "laneFraction": 0.556,
+   "maxHeightStep": 0,
+   "heightPairs": 171,
+   "reachableByAStar": true,
+   "goal": {
+    "x": -74.7,
+    "z": 764.5
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_08",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 20,
+   "laneSamples": 82,
+   "laneFraction": 0.418,
+   "maxHeightStep": 0,
+   "heightPairs": 108,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -69,
+    "z": 904.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_09",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 10,
+   "laneSamples": 81,
+   "laneFraction": 0.413,
+   "maxHeightStep": 0,
+   "heightPairs": 111,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -72.1,
+    "z": 1025.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_10",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 15,
+   "laneSamples": 86,
+   "laneFraction": 0.439,
+   "maxHeightStep": 0,
+   "heightPairs": 115,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -75.4,
+    "z": 1155.5
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "03_11",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 5,
+   "laneSamples": 70,
+   "laneFraction": 0.357,
+   "maxHeightStep": 0,
+   "heightPairs": 101,
+   "reachableByAStar": false,
+   "goal": {
+    "x": -78.4,
+    "z": 1283.5
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_01",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 196,
+   "buildings": 0,
+   "laneSamples": 0,
+   "laneFraction": 0,
+   "maxHeightStep": 0,
+   "heightPairs": 0,
+   "reachableByAStar": null,
+   "goal": null,
+   "verdict": "sem-via-medida",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_02",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 14,
+   "buildings": 18,
+   "laneSamples": 105,
+   "laneFraction": 0.536,
+   "maxHeightStep": 0.28,
+   "heightPairs": 172,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 68.3,
+    "z": 116.9
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_03",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 10,
+   "laneSamples": 82,
+   "laneFraction": 0.418,
+   "maxHeightStep": 0.28,
+   "heightPairs": 125,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 72.1,
+    "z": 256.1
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 79,
+   "laneFraction": 0.403,
+   "maxHeightStep": 0,
+   "heightPairs": 117,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 83.8,
+    "z": 367.8
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_05",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 117,
+   "laneFraction": 0.597,
+   "maxHeightStep": 0,
+   "heightPairs": 196,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 68.9,
+    "z": 516.5
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 3,
+   "laneSamples": 68,
+   "laneFraction": 0.347,
+   "maxHeightStep": 0,
+   "heightPairs": 102,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 77.6,
+    "z": 637.8
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 21,
+   "laneSamples": 86,
+   "laneFraction": 0.439,
+   "maxHeightStep": 0,
+   "heightPairs": 115,
+   "reachableByAStar": false,
+   "goal": {
+    "x": 74.6,
+    "z": 766.4
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_08",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 28,
+   "laneSamples": 91,
+   "laneFraction": 0.464,
+   "maxHeightStep": 0,
+   "heightPairs": 126,
+   "reachableByAStar": false,
+   "goal": {
+    "x": 71.4,
+    "z": 908.8
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_09",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 26,
+   "laneSamples": 85,
+   "laneFraction": 0.434,
+   "maxHeightStep": 0,
+   "heightPairs": 118,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 47.3,
+    "z": 1028.6
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_10",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 27,
+   "laneSamples": 101,
+   "laneFraction": 0.515,
+   "maxHeightStep": 0,
+   "heightPairs": 150,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 44.5,
+    "z": 1130
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "04_11",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 17,
+   "laneSamples": 96,
+   "laneFraction": 0.49,
+   "maxHeightStep": 0,
+   "heightPairs": 144,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 38.4,
+    "z": 1284.7
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "05_04",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 163,
+   "laneFraction": 0.832,
+   "maxHeightStep": 0,
+   "heightPairs": 294,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 152.7,
+    "z": 364.7
+   },
+   "verdict": "via-ligada",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "05_06",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 10,
+   "laneSamples": 101,
+   "laneFraction": 0.515,
+   "maxHeightStep": 0,
+   "heightPairs": 168,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 163.5,
+    "z": 654.3
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "05_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 26,
+   "laneSamples": 101,
+   "laneFraction": 0.515,
+   "maxHeightStep": 0,
+   "heightPairs": 147,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 204,
+    "z": 790.2
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "05_08",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 9,
+   "laneSamples": 97,
+   "laneFraction": 0.495,
+   "maxHeightStep": 0,
+   "heightPairs": 141,
+   "reachableByAStar": true,
+   "goal": {
+    "x": 201.3,
+    "z": 884.9
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "06_07",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 15,
+   "laneSamples": 70,
+   "laneFraction": 0.357,
+   "maxHeightStep": 0,
+   "heightPairs": 110,
+   "reachableByAStar": false,
+   "goal": {
+    "x": 294.9,
+    "z": 796.7
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  },
+  {
+   "id": "06_08",
+   "samples": 196,
+   "outsideWorld": 0,
+   "water": 0,
+   "buildings": 0,
+   "laneSamples": 44,
+   "laneFraction": 0.224,
+   "maxHeightStep": 0,
+   "heightPairs": 70,
+   "reachableByAStar": false,
+   "goal": {
+    "x": 278,
+    "z": 882.1
+   },
+   "verdict": "alem-da-malha-dirigivel",
+   "certifiedForGameplay": false,
+   "pending": [
+    "teste humano E4",
+    "dispositivo real E5"
+   ]
+  }
+ ]
+}

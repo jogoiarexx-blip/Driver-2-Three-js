@@ -84,6 +84,8 @@
                     typeof DriverEconomy!=='undefined'?new DriverOpenWorld(this):null;
                 // CP12: mapa ampliável (Tab / botão 🗺).
                 this.worldMap=typeof DriverWorldMap!=='undefined'?new DriverWorldMap(this):null;
+                this.hudR92=typeof DriverHudR92!=='undefined'?new DriverHudR92(this):null;
+                this.gamepad=typeof DriverGamepad!=='undefined'?new DriverGamepad(this):null;
                 this.garagePanelOpen=false;
                 this.navigationHome=false;
                 this.debugVehiclePhysics=false;
@@ -3839,6 +3841,7 @@
                     DriverRegionalMissions.animate(this,dt);
                 this.updateFelonyAndMissions(dt);
                 this.openWorld?.update(dt);
+                this.hudR92?.update(performance.now());
                 this.updateCamera(dt);
                 if(this.dayNight)this.dayNight.update(dt);
                 if(this.roadLightFx)this.roadLightFx.update(dt);

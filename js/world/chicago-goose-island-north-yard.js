@@ -117,6 +117,8 @@ class DriverChicagoGooseIslandNorthYard {
             );
             obj.position.set(x,h/2,277.5);
             obj.name='goose-island-r6-industrial-'+(i+1);
+            if(typeof DriverBuildingFacadeR92!=='undefined')
+                DriverBuildingFacadeR92.dress(obj,{style:'brick',seed:i});
             group.add(obj);
             const bounds={minX:x-6.5,maxX:x+6.5,
                 minZ:266,maxZ:289};

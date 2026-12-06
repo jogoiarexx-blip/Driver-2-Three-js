@@ -231,6 +231,25 @@
                 } catch (e) {}
             }
 
+            /** R92: porta de carro (abrir = estalo curto; fechar = batida grave). */
+            playDoor(closing = false) {
+                if (!this.initialized || !this.enabled || !this.ctx) return;
+                try {
+                    const t0 = this.ctx.currentTime, dur = closing ? 0.16 : 0.09;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = closing ? 'triangle' : 'square';
+                    osc.frequency.setValueAtTime(closing ? 130 : 420, t0);
+                    osc.frequency.exponentialRampToValueAtTime(closing ? 55 : 260, t0 + dur);
+                    gain.gain.setValueAtTime(closing ? 0.16 : 0.05, t0);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(t0);
+                    osc.stop(t0 + dur);
+                } catch (e) {}
+            }
+
             playC4Beep(urgent = false) {
                 if (!this.initialized || !this.enabled || !this.ctx) return;
                 try {

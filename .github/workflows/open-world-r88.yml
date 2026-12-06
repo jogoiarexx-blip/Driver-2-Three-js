@@ -1,4 +1,4 @@
-name: R88-R91 - Mundo aberto, cidades, polícia e desempenho
+name: R88-R93 - Mundo aberto, cidades, controles e desempenho
 on:
   workflow_dispatch:
   pull_request:
@@ -22,6 +22,14 @@ on:
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
       - 'tests/city-identity-r91*.cjs'
+      - 'js/input/driver-gamepad.js'
+      - 'tests/gamepad-r92*.cjs'
+      - 'js/ui/driver-hud-r92.js'
+      - 'js/world/building-facade-r92.js'
+      - 'js/vehicles/driver-vehicle-doors-r58.js'
+      - 'tests/*r92*.cjs'
+      - 'js/entities/tanner-controller.js'
+      - 'tests/*r93*.cjs'
       - '.github/workflows/open-world-r88.yml'
   push:
     branches: [main]
@@ -45,6 +53,14 @@ on:
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
       - 'tests/city-identity-r91*.cjs'
+      - 'js/input/driver-gamepad.js'
+      - 'tests/gamepad-r92*.cjs'
+      - 'js/ui/driver-hud-r92.js'
+      - 'js/world/building-facade-r92.js'
+      - 'js/vehicles/driver-vehicle-doors-r58.js'
+      - 'tests/*r92*.cjs'
+      - 'js/entities/tanner-controller.js'
+      - 'tests/*r93*.cjs'
       - '.github/workflows/open-world-r88.yml'
 permissions:
   contents: read
@@ -96,6 +112,26 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/city-identity-r91-browser.cjs
+      - name: R92 gamepad in real Chromium (simulated pad)
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/gamepad-r92-browser.cjs
+      - name: R92 vehicle doors in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/vehicle-doors-r92-browser.cjs
+      - name: R92 HUD and building facades in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/hud-facades-r92-browser.cjs
+      - name: R93 Tanner on foot in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/tanner-foot-r93-browser.cjs
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

@@ -369,13 +369,33 @@
 
                 const turnSpeed = 3.2;
                 // +X aparece à esquerda na câmera de perseguição Three.js.
-                if (input.left) this.heading += turnSpeed * dt;
-                if (input.right) this.heading -= turnSpeed * dt;
+                // R93: stick analógico gira proporcionalmente (controle).
+                if (Number.isFinite(input.steerAxis) && input.steerAxis !== 0)
+                    this.heading += turnSpeed * input.steerAxis * dt;
+                else {
+                    if (input.left) this.heading += turnSpeed * dt;
+                    if (input.right) this.heading -= turnSpeed * dt;
+                }
                 this.group.rotation.y = this.heading;
 
                 let moveDir = 0;
-                if (input.up) moveDir = 1;
+                if (Number.isFinite(input.throttleAxis) && input.throttleAxis !== 0)
+                    moveDir = input.throttleAxis > 0 ?
+                        Math.min(1, .35 + input.throttleAxis * .65) :
+                        Math.max(-.65, input.throttleAxis * .65);
+                else if (input.up) moveDir = 1;
                 else if (input.down) moveDir = -0.65;
+
+                // R93: fôlego. Correr gasta; parado/andando recupera. Sem
+                // fôlego, só anda até recuperar 25% (nunca trava o jogador).
+                const wantsSprint = !!input.sprint && moveDir > 0;
+                if (this.stamina === undefined) this.stamina = 100;
+                if (this.exhausted && this.stamina >= 25) this.exhausted = false;
+                const sprintNow = wantsSprint && !this.exhausted;
+                this.stamina = Math.max(0, Math.min(100, this.stamina +
+                    (sprintNow ? -(this.foodBoost > 0 ? 7 : 14) : (moveDir ? 9 : 18)) * dt));
+                if (this.stamina <= 0) this.exhausted = true;
+                const sprinting = sprintNow;
 
                 const isWater = (x,z) =>
                     typeof cityBuilder?.isWaterAt === 'function' &&
@@ -385,12 +405,12 @@
                 const wasSwimming = this.isSwimming;
                 // Swimming moves more slowly than running on the sidewalk.
                 const speed = wetBefore ?
-                    (input.sprint ? 5.2 : 3.9) :
-                    (input.sprint ? 12.5 : 8.5);
+                    (sprinting ? 5.2 : 3.9) :
+                    (sprinting ? 12.5 : 8.5);
                 // CP05: refeição comprada dá fôlego extra por 60 s.
                 this.foodBoost=Math.max(0,(this.foodBoost||0)-dt);
                 const velocity = speed * moveDir *
-                    (this.foodBoost>0&&input.sprint&&!wetBefore?1.15:1);
+                    (this.foodBoost>0&&sprinting&&!wetBefore?1.15:1);
                 const beforeX=this.group.position.x;
                 const beforeZ=this.group.position.z;
 
@@ -399,40 +419,53 @@
                         Math.sin(this.heading)*velocity*dt;
                     const nextZ = this.group.position.z +
                         Math.cos(this.heading)*velocity*dt;
-                    // Water surface is at 0.06; the bed is -4.0. Collision
-                    // should use swimmer height so quay walls still block.
-                    const targetY = isWater(nextX,nextZ) ? -0.76 :
-                        cityBuilder.getGroundHeightAt(
-                            nextX,nextZ,this.group.position.y);
-                    // A stair step may rise at most 43 cm per move.
-                    // Disallow walking sideways onto a 3.6m platform.
-                    const validGrade=
-                        (typeof DriverChicagoAccessibleInteriorsR83==='undefined'||
-                        DriverChicagoAccessibleInteriorsR83.safeStep(cityBuilder,
-                            this.group.position.x,this.group.position.z,
-                            this.group.position.y,nextX,nextZ,targetY))&&
-                        (typeof DriverChicagoVerticalInteriorsR84==='undefined'||
-                        DriverChicagoVerticalInteriorsR84.safeStep(cityBuilder,
-                            this.group.position.x,this.group.position.z,
-                            this.group.position.y,nextX,nextZ,targetY));
+                    // Água: superfície 0.06, leito -4.0. A colisão usa a altura
+                    // do nadador para que muros de cais continuem bloqueando.
+                    // Degrau de escada: no máximo 43 cm por movimento.
+                    const evaluate=(nx,nz)=>{
+                        const targetY = isWater(nx,nz) ? -0.76 :
+                            cityBuilder.getGroundHeightAt(
+                                nx,nz,this.group.position.y);
+                        const validGrade=
+                            (typeof DriverChicagoAccessibleInteriorsR83==='undefined'||
+                            DriverChicagoAccessibleInteriorsR83.safeStep(cityBuilder,
+                                this.group.position.x,this.group.position.z,
+                                this.group.position.y,nx,nz,targetY))&&
+                            (typeof DriverChicagoVerticalInteriorsR84==='undefined'||
+                            DriverChicagoVerticalInteriorsR84.safeStep(cityBuilder,
+                                this.group.position.x,this.group.position.z,
+                                this.group.position.y,nx,nz,targetY));
+                        return {targetY,ok:validGrade&&
+                            !cityBuilder.isPointBlocked(nx,nz,0.55,targetY)};
+                    };
                     const indoor=
                         typeof DriverChicagoIndoorNavigationR85!=='undefined'?
                         DriverChicagoIndoorNavigationR85.move(
                             cityBuilder,this.group.position,
                             {x:nextX,z:nextZ},.55):null;
                     if(indoor){
-                        // Sweep only within R83/R84 interiors: protects
-                        // thin walls and small props even at 12.5m/s
-                        // sprint or 80ms frame time. Normal streets
-                        // retain the original single-query fast path.
+                        // Varredura só nos interiores R83/R84: protege paredes
+                        // finas e props pequenos mesmo em sprint ou quadro de
+                        // 80 ms. Nas ruas, o caminho rápido original.
                         this.group.position.x=indoor.x;
                         this.group.position.z=indoor.z;
                         this.group.position.y=indoor.y;
-                    }else if (validGrade &&
-                        !cityBuilder.isPointBlocked(nextX,nextZ,0.55,targetY)) {
-                        this.group.position.x = nextX;
-                        this.group.position.z = nextZ;
-                        this.group.position.y = targetY;
+                    }else{
+                        let step=evaluate(nextX,nextZ),tx=nextX,tz=nextZ;
+                        if(!step.ok){
+                            // R93: deslizar ao longo de paredes/postes em vez de
+                            // parar seco (componentes X e Z testadas por separado).
+                            const cx=this.group.position.x,cz=this.group.position.z;
+                            const sx=evaluate(nextX,cz),sz=evaluate(cx,nextZ);
+                            const dx=Math.abs(nextX-cx),dz=Math.abs(nextZ-cz);
+                            if(sx.ok&&(!sz.ok||dx>=dz)&&dx>1e-5){step=sx;tx=nextX;tz=cz}
+                            else if(sz.ok&&dz>1e-5){step=sz;tx=cx;tz=nextZ}
+                        }
+                        if(step.ok){
+                            this.group.position.x = tx;
+                            this.group.position.z = tz;
+                            this.group.position.y = step.targetY;
+                        }
                     }
                 }
 
@@ -465,9 +498,9 @@
                         this.contactShadow.visible=true;
                     if(this.playerModel)
                         this.setFootPlayback(actuallyMoved,
-                            !!input.sprint&&moveDir>0,dt);
+                            sprinting,dt);
                     if(actuallyMoved){
-                        this.walkCycle+=dt*(input.sprint?16:11);
+                        this.walkCycle+=dt*(sprinting?16:11);
                         const swing=Math.sin(this.walkCycle)*0.65;
                         this.leftLeg.rotation.x=swing;
                         this.rightLeg.rotation.x=-swing;

@@ -153,7 +153,7 @@ test('carros e Tanner usam altura corrente como referência na ferrovia',()=>{
     const car=read('js/vehicles/driver-vehicle.js');
     const tanner=read('js/entities/tanner-controller.js');
     assert.match(car,/nextX,nextZ,this\.y/);
-    assert.match(tanner,/nextX,nextZ,this\.group\.position\.y/);
+    assert.match(tanner,/nx,nz,this\.group\.position\.y/);
     const game=read('js/engine/driver2-game-engine.js');
     assert.match(game,/this\.missionType!=='freeroam'/);
     assert.match(game,/this\.tannerGarage\.store\(car\)/);

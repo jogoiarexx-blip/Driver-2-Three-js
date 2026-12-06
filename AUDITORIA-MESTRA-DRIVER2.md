@@ -6,6 +6,10 @@
 
 > **REGRA DE USO:** A partir de cada revisão, consultar os P0 abertos, escolher uma causa estrutural, reproduzir ANTES, aplicar correção, executar testes DEPOIS, registrar evidência e atualizar este arquivo no mesmo commit. Não trocar [ ] por [x] com base apenas em código presente ou teste simulado. Preservar tarefas concluídas como histórico, não simplesmente apagá-las.
 
+### R92 — Controles e validação medida de Chicago (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
+
+Gamepad testado só com controle simulado (E2). Portas GLB, fachadas e HUD verificados em Chromium. CP02: 54 setores medidos no jogo real, 0 certificados, 32 além da malha de rotas do A*. Ver `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.
+
 ### R91 — Identidade das cidades regionais, desbloqueio pela campanha, civis desviam (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
 
 - [x] CP03: Havana/Vegas/Rio com quarteirões típicos (23 por cidade, ≤ 2 malhas, colisão real).

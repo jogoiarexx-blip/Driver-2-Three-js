@@ -4,6 +4,12 @@ Recriação experimental de Driver 2 para navegador, baseada em Three.js. O proj
 
 > **Checklist permanente do desenvolvimento:** [AUDITORIA-MESTRA-DRIVER2.md](AUDITORIA-MESTRA-DRIVER2.md). Contém avaliação de Chicago, gameplay, física, GLBs, performance, arquitetura, QA e prioridades P0–P3. **Consultar e atualizar em toda revisão**, com testes antes/depois, evidências, pendências e deploy. A auditoria inicial registrou 920/940 (20 falhas) na R58. A R59 recuperou a suíte de lógica: **942/942 testes verdes em Node 22 e 24** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600150)), com smoke Chromium das quatro cidades **aprovado** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600145)). A homologação Chromium, saves, partida integral e mobile segue separada; Pages publicado não equivale a jogo certificado.
 
+## R92 — Controles, portas de todos os veículos, fachadas, HUD e validação de Chicago (06/12/2026)
+
+Controles Xbox/PlayStation/genéricos (stick analógico, gatilhos, botões, vibração); portas articuladas, balanço e som ao entrar/sair de qualquer veículo; fachadas com janelas no lugar de prédios-caixa (incl. Sears Tower); HUD com bússola de objetivo, dicas e alertas; e um relatório
+medido, setor por setor, de Chicago: **0 de 54 certificados**, só 21 dentro da malha de rotas atual.
+Detalhes: `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.
+
 ## R91 — Havana, Las Vegas e Rio com identidade própria + desbloqueio pela campanha (06/12/2026)
 
 Praças em xadrez viraram quarteirões típicos: **casario colonial pastel com arcadas e carros antigos em Havana**, **cassinos, torres e neon em Las Vegas**, **torres de apartamentos e calçadão no Rio**, mais fortaleza e morro de pedra como cenário. Tudo em até 2 malhas por cidade, com colisão real e sem tocar ruas ou missões. Atividades, imóveis e carros liberam conforme a campanha avança, sem tirar nada de quem já tinha. Civis contornam acidentes e carros abandonados; IA distante mais leve. Havana e Vegas ficaram mais rápidas mesmo mais densas. QA: 1.154/1.154 Node 22 + Chromium. Detalhes: [docs/EXPANSAO-R91-CIDADES-CAMPANHA.md](docs/EXPANSAO-R91-CIDADES-CAMPANHA.md).

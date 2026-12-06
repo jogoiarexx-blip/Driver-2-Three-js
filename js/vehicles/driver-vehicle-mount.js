@@ -127,6 +127,7 @@ class DriverVehicleMount {
     }
     static finish(engine,s){
         engine.vehicleMountTransition=null;
+        s.vehicle.mountPitch=0;s.vehicle.mountRoll=0;
         if(typeof DriverVehicleDoorsR58!=='undefined')
             DriverVehicleDoorsR58.close(s.vehicle);
         engine.tanner.resetVehicleTransitionPose?.();
@@ -164,6 +165,33 @@ class DriverVehicleMount {
             this.badge(engine,'TANNER (A PÉ)',false);
         }
     }
+    /** R92: peso do corpo na suspensão + sons de porta (todos os veículos). */
+    static sway(engine,s,t){
+        const v=s.vehicle,side=s.stand.side;
+        const big=v.bodyStyle==='bus'||v.bodyStyle==='truck'?1.5:1;
+        const bike=s.bike?.6:1;
+        let w;
+        if(s.kind==='enter'){
+            // Afunda quando o peso entra no banco e assenta com um repique leve.
+            const f=this.clamp((t-.38)/.5);
+            w=this.ease(f)*(1+.35*Math.sin(Math.PI*2*f)*(1-f));
+        }else{
+            // Ao sair, o banco "sobe" aliviado e a carroceria volta oscilando.
+            const f=this.clamp((t-.16)/.6);
+            w=(1-this.ease(f))*(1+.4*Math.cos(Math.PI*3*f)*f);
+        }
+        v.mountRoll=-side*.028*big*bike*w;
+        v.mountPitch=.012*big*bike*w;
+        if(v.chassisTilt){
+            v.chassisTilt.rotation.x=(v.pitchAngle||0)+v.mountPitch;
+            v.chassisTilt.rotation.z=(v.rollAngle||0)+v.mountRoll;
+        }
+        // Som de porta: abre no início, bate ao fechar.
+        if(!s.bike&&engine.audio?.playDoor){
+            if(!s.soundOpen&&t>=.04){s.soundOpen=true;engine.audio.playDoor(false)}
+            if(!s.soundClose&&t>=.90){s.soundClose=true;engine.audio.playDoor(true)}
+        }
+    }
     static update(engine,dt){
         const s=engine.vehicleMountTransition;
         if(!s)return false;
@@ -177,6 +205,7 @@ class DriverVehicleMount {
         const style=s.bike?'motorcycle':'car';
         if(!s.bike&&typeof DriverVehicleDoorsR58!=='undefined')
             DriverVehicleDoorsR58.transition(s.vehicle,s.stand.side,s.kind,t);
+        this.sway(engine,s,t);
         if(s.kind==='enter'){
             if(t<.30){
                 const p=this.move(s.from,s.near,t/.30);

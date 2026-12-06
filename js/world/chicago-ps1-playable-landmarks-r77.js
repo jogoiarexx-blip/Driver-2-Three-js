@@ -62,7 +62,7 @@ class DriverChicagoPS1PlayableLandmarksR77 {
         city.buildingBoxes.push(b);
         state.colliders.push(b);
     }
-    static sears(city,state,site,parts) {
+    static sears(city,state,site,parts,parent) {
         const {x,z}=site;
         const dark=0x3b4750,light=0x8f9696,glass=0x546877;
         // Nine stepped bundled shafts evoke the original Sears/Willis
@@ -73,13 +73,22 @@ class DriverChicagoPS1PlayableLandmarksR77 {
             [11,-11,110],[11,0,123],[11,11,91]
         ];
         for(const [dx,dz,h] of stems) {
-            this.box(parts,x+dx,.35+h/2,z+dz,10.8,h,10.8,dark);
-            this.box(parts,x+dx,.35+h-.22,z+dz,11.1,.44,11.1,light);
-            // Windows remain inside the shaft face; no glass collision.
-            for(let y=5;y<h-3;y+=7.2){
-                this.box(parts,x+dx,.35+y,z+dz+5.43,9.5,.18,.12,glass);
-                this.box(parts,x+dx+5.43,.35+y,z+dz,.12,.18,9.5,glass);
+            // R92: fachada de cortina de vidro (janelas por andar) no lugar
+            // do bloco liso; mesmo volume físico (33x33 no solo).
+            if(parent&&typeof DriverBuildingFacadeR92!=='undefined'&&
+                DriverBuildingFacadeR92.tower(parent,x+dx,.35+h/2,z+dz,
+                    10.8,h,10.8,0x56626b,'curtain','r92-sears-shaft')){
+                // Faixas técnicas (mechanical floors) em dois níveis.
+                for(const f of [.33,.66])
+                    this.box(parts,x+dx,.35+h*f,z+dz,11.05,1.4,11.05,0x2d363c);
+            }else{
+                this.box(parts,x+dx,.35+h/2,z+dz,10.8,h,10.8,dark);
+                for(let y=5;y<h-3;y+=7.2){
+                    this.box(parts,x+dx,.35+y,z+dz+5.43,9.5,.18,.12,glass);
+                    this.box(parts,x+dx+5.43,.35+y,z+dz,.12,.18,9.5,glass);
+                }
             }
+            this.box(parts,x+dx,.35+h-.22,z+dz,11.1,.44,11.1,light);
         }
         for(const dx of [-11,0,11])for(const dz of [-11,0,11])
             this.box(parts,x+dx,.36,z+dz,11,.18,11,0x43494c);
@@ -119,9 +128,12 @@ class DriverChicagoPS1PlayableLandmarksR77 {
         // The lobby is part of the visual volume, not an empty walkthrough.
         this.solid(city,state,site,x,z,38,24);
     }
-    static mart(city,state,site,parts) {
+    static mart(city,state,site,parts,parent) {
         const {x,z}=site;
-        this.box(parts,x,11.6,z,43,22.5,29,0x806b5e);
+        if(!(parent&&typeof DriverBuildingFacadeR92!=='undefined'&&
+            DriverBuildingFacadeR92.tower(parent,x,11.6,z,43,22.5,29,
+                0x9a8272,'stone','r92-merchandise-mart')))
+            this.box(parts,x,11.6,z,43,22.5,29,0x806b5e);
         this.box(parts,x,23.15,z,44,1.15,30,0xb4ada1);
         this.box(parts,x,25.15,z,40,2.6,26,0x8a877e);
         this.box(parts,x,27.0,z,34,1.3,19,0x6d7073);
@@ -165,9 +177,9 @@ class DriverChicagoPS1PlayableLandmarksR77 {
         parent.name='r77-'+site.id;
         state.root.add(parent);
         const parts=[];
-        if(site.id==='sears-tower')this.sears(city,state,site,parts);
+        if(site.id==='sears-tower')this.sears(city,state,site,parts,parent);
         else if(site.id==='marina-city')this.marina(city,state,site,parts,parent);
-        else if(site.id==='merchandise-mart')this.mart(city,state,site,parts);
+        else if(site.id==='merchandise-mart')this.mart(city,state,site,parts,parent);
         else if(site.id==='water-tower')this.watertower(city,state,site,parts);
         if(typeof DriverSpecialStructures!=='undefined')
             DriverSpecialStructures.pack(parent,parts,'r77-'+site.id);

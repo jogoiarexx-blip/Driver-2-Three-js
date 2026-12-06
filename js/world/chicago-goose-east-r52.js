@@ -134,6 +134,8 @@ class DriverChicagoGooseEastR52 {
                     palettes[lots%palettes.length]);
                 mesh.position.set(bx,height/2+.28,bz);
                 mesh.name='r52-neighborhood-shop-'+lots;
+                if(typeof DriverBuildingFacadeR92!=='undefined')
+                    DriverBuildingFacadeR92.dress(mesh,{seed:lots+3});
                 group.add(mesh);
                 city.buildingBoxes.push({minX:bx-5.5,maxX:bx+5.5,
                     minZ:bz-6,maxZ:bz+6,chicagoR52Lot:true});

@@ -115,8 +115,8 @@ class DriverArcadePhysics {
         };
         vehicle.pitchAngle=spring('pitchAngle',targetPitch,130,18);
         vehicle.rollAngle=spring('rollAngle',targetRoll,120,17);
-        vehicle.chassisTilt.rotation.x=vehicle.pitchAngle;
-        vehicle.chassisTilt.rotation.z=vehicle.rollAngle;
+        vehicle.chassisTilt.rotation.x=vehicle.pitchAngle+(vehicle.mountPitch||0);
+        vehicle.chassisTilt.rotation.z=vehicle.rollAngle+(vehicle.mountRoll||0);
         vehicle.suspensionLateralLoad=lateralForce;
         vehicle.suspensionLongitudinalLoad=this.clamp(
             acceleration/40,-1,1);

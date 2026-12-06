@@ -160,6 +160,8 @@ class DriverChicagoConnectorsR48 {
                     wallMaterials[lots%wallMaterials.length]);
                 mesh.position.set(x,height/2+.28,z);
                 mesh.name='r48-local-building-'+lots;
+                if(typeof DriverBuildingFacadeR92!=='undefined')
+                    DriverBuildingFacadeR92.dress(mesh,{seed:lots});
                 group.add(mesh);
                 city.buildingBoxes.push({
                     minX:x-6,maxX:x+6,minZ:z-6,maxZ:z+6,

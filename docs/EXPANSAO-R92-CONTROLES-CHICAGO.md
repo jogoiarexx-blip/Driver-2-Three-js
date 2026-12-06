@@ -1,0 +1,58 @@
+# R92 — Controles, portas, fachadas, HUD e validação medida de Chicago (CP02)
+
+## Controles
+`js/input/driver-gamepad.js` (Gamepad API, mapeamento *standard*: Xbox, PlayStation, Switch Pro).
+- **Stick esquerdo**: direção analógica (zona morta 18%). **RT/LT**: acelerador/freio-ré analógicos.
+- **A** ativar missão/trabalho · **B** freio de mão (fecha mapa/painel abertos) · **X** burnout/correr · **Y** entrar/sair do veículo
+- **LB** olhar para trás · **RB** buzina/sirene · **Select** mapa · **Start** pausa · **L3** comércio/atividades (K) · **R3** câmera
+- **D-pad**: cima radar · baixo faróis · esquerda navegação para casa · direita salvar em casa
+- Vibração ao bater (quando o controle suporta). Teclado e toque continuam iguais; o analógico só vale para o jogador.
+- Reusa os atalhos existentes por eventos de teclado: sem lógica duplicada.
+Testes: `tests/gamepad-r92.test.cjs` (zona morta, eixos, mapeamento) e `tests/gamepad-r92-browser.cjs` (controle simulado dirige o carro real, Start pausa, Select/B mapa, L3 painel).
+**Pendente:** testar com um controle físico real (só foi simulado) e navegar menus iniciais só com o controle.
+
+## CP02 — validação setor a setor (medida, não declarada)
+`tools/chicago-r92-sector-validation.cjs` roda no jogo real e, para cada setor, amostra 196 pontos do quadrilátero
+adaptado ao mundo (`chicago/sector-inventory-r30.json`) medindo água, prédios, faixas, degraus de altura e alcance por A*.
+Resultado em `chicago/sector-validation-r92.json`:
+
+| Veredito | Setores |
+|---|---|
+| via-ligada | 20 |
+| alem-da-malha-dirigivel | 32 |
+| via-ligada-com-degrau | 1 |
+| sem-via-medida | 1 |
+
+- **Nenhum setor está certificado** (`sectorsCertifiedForGameplay = 0`): falta teste humano (E4) e dispositivo real (E5).
+- **Achado importante:** só 21 setores caem dentro da malha de ruas
+  que o A* e as missões usam (±320 m). 32 setores ficam além dela
+  (até z≈1.390). Neles existem corredores de referência antigos (R15–R81), mas não a grade de rotas/tráfego/missões.
+- **Correção de medição:** a primeira versão contava 37 setores "ligados" porque o A* *encosta* o destino no limite da malha;
+  passou a ser classificado como "além da malha". O número honesto é o da tabela.
+- Setor `04_01`: 196/196 amostras bloqueadas por prédios, sem via medida. Setor `03_01`: degrau de 1,3 m entre vias vizinhas.
+
+## Próximo passo real do CP02
+Estender a grade de rotas/tráfego para os 32 setores restantes e tratar `04_01` e `03_01`, validando cada um com o mesmo relatório.
+
+## Portas e animação de subir/descer (todos os veículos)
+- **Causa:** os carros com modelo GLB perdiam as portas articuladas (só o fallback procedural tinha), então a porta nunca abria.
+- `DriverVehicleDoorsR58.attachSized` cria portas a partir da caixa do modelo GLB (carro, picape, limusine, caminhão; **ônibus: porta de correr**). Fechada fica invisível; aberta mostra painel, vidro, maçaneta e vão escuro. A cor da lataria é estimada da textura do GLB (`estimatePaint`).
+- `DriverVehicleMount.sway`: a carroceria afunda e assenta com um repique ao entrar e se alivia ao sair (mais forte em ônibus/caminhão); `playDoor` toca estalo ao abrir e batida ao fechar. Motos continuam com o rig próprio.
+- Teste: `tests/vehicle-doors-r92-browser.cjs` (5 tipos de veículo com GLB; saída real abre 100% a porta, balança e restaura tudo).
+- **Pendente:** viaturas com `policeDoorRig` seguem o rig próprio; porta de passageiro dupla em limusine e barco/ônibus escolar com porta dedicada.
+
+## Prédios que eram caixas lisas
+- `js/world/building-facade-r92.js` troca UV/material da caixa por fachada com janelas (4 estilos, textura compartilhada), cornija e equipamentos de telhado. **Mesma pegada, altura e colisores.**
+- Aplicado a: Sears Tower (9 hastes em cortina de vidro, era a caixa escura gigante da captura), Merchandise Mart, 34 prédios das ruas secundárias R48/R50/R52 e galpões da Goose Island Norte.
+- Teste: `tests/building-facade-r92.test.cjs` (UV) e `tests/hud-facades-r92-browser.cjs` (0 caixas lisas nesses grupos).
+- **Pendente:** Marina City e Water Tower já tinham detalhes; galpão enterable `(200,-200)` das outras cidades ainda é um volume simples; iluminação noturna das janelas.
+
+## HUD
+`js/ui/driver-hud-r92.js`: bússola de objetivo (seta + distância até destino/atividade/marca da missão), dicas de controle contextuais (teclado ou controle, conforme o último dispositivo usado), alertas de combustível baixo e carro quase destruído, barras de dano/delito pulsam em estado crítico. Só lê o estado do jogo. Teste: `tests/hud-r92.test.cjs` + navegador.
+
+## R93 — Tanner a pé (CP10, primeira parte)
+- **Deslizar em paredes e postes:** ao bater na diagonal, Tanner agora segue ao longo da superfície (testa os componentes X e Z), em vez de parar seco. Interiores R83–R85 continuam com a varredura própria.
+- **Fôlego:** correr gasta ~7 s, andar recupera e, sem fôlego, ele continua andando (nunca trava); volta a correr com 25%. Barra de fôlego no HUD só quando não está cheio. Comida (CP05) reduz o gasto.
+- **Controle analógico a pé:** stick gira proporcionalmente; gatilho define andar/correr.
+- Teste: `tests/tanner-foot-r93-browser.cjs`.
+- **Pendente do CP10:** pular/escalar, mira e armas a pé, roubar carro parado na rua com animação própria, interação com pedestres.
