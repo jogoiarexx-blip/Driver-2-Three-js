@@ -73,6 +73,9 @@
             }
 
             buildCarMesh() {
+                // CP14: devolver a malha completa antes de reconstruir.
+                if(this._lodLevel&&typeof DriverGraphicsQuality!=='undefined')
+                    DriverGraphicsQuality.setVehicleLevel(this,0);
                 // Preserva o Tanner real se a moto mudar de malha.
                 const realRider=this.chassisTilt.children.find(
                     child=>child.userData?.driverPlayerRider)||null;
@@ -433,6 +436,9 @@
             }
 
             applyCC0Model(modelScene, shared = true) {
+                // CP14: devolver a malha completa antes de reconstruir.
+                if(this._lodLevel&&typeof DriverGraphicsQuality!=='undefined')
+                    DriverGraphicsQuality.setVehicleLevel(this,0);
                 // Usuário pode substituir outro GLB manualmente. Apenas downloads
                 // automáticos não podem sobrescrever uma importação pessoal.
                 if (!modelScene || (this._userCustomModel && shared)) return false;

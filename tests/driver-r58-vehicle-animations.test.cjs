@@ -242,7 +242,9 @@ test('R58 script order, cache keys and desktop AA stay compatible with mobile',(
         html.indexOf('driver-vehicle.js?v=r58'));
     assert(html.includes('driver-vehicle-mount.js?v=r58'));
     assert(html.includes('tanner-controller.js?v=r58'));
-    assert(engine.includes('antialias: true'));
+    // R89/CP14: AA segue o preset (Médio/Alto ligado; Muito Baixo/Baixo
+    // desligado) e continua ligado quando não há preset salvo.
+    assert(engine.includes("antialias: gqPreset?gqPreset.antialias!==false:true"));
     assert(engine.includes('coarse?1.5:1.85'));
 });
 

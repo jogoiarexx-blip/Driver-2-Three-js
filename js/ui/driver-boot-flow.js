@@ -181,6 +181,9 @@ class DriverBootFlow {
         // A mesma opção controla as sombras leves e a projeção solar.
         if(this.game?.dayNight)
             this.game.dayNight.setShadowsEnabled(this.settings.shadows);
+        // CP14: presets Muito Baixo/Baixo desligam a projeção solar.
+        if(this.game?.dayNight&&this.game._graphicsQuality?.shadows===false)
+            this.game.dayNight.setShadowsEnabled(false);
         const scanlines=document.getElementById('scanline-overlay');
         if(scanlines)scanlines.style.display=this.settings.scanlines?'':'none';
         document.body.classList.toggle('d2-reduced-motion',this.settings.reducedMotion);

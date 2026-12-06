@@ -387,7 +387,10 @@
                 const speed = wetBefore ?
                     (input.sprint ? 5.2 : 3.9) :
                     (input.sprint ? 12.5 : 8.5);
-                const velocity = speed * moveDir;
+                // CP05: refeição comprada dá fôlego extra por 60 s.
+                this.foodBoost=Math.max(0,(this.foodBoost||0)-dt);
+                const velocity = speed * moveDir *
+                    (this.foodBoost>0&&input.sprint&&!wetBefore?1.15:1);
                 const beforeX=this.group.position.x;
                 const beforeZ=this.group.position.z;
 

@@ -1,10 +1,30 @@
 # DRIVER 2 THREE.JS — AUDITORIA MESTRA E CHECKLIST VIVO
 
-**Estado da auditoria:** 31/10/2026 • **base analisada:** main, commit 82323c47189cd7f99bc8ae11e28ceea22f200f2d (R58).  
+**Estado da auditoria:** 06/12/2026 (R88; histórico a partir de 31/10/2026) • **base analisada:** main, commit 82323c47189cd7f99bc8ae11e28ceea22f200f2d (R58).  
 **Documento canônico e permanente:** AUDITORIA-MESTRA-DRIVER2.md, raiz do repositório.  
 **Escopo:** Undercover, Passeio Livre, Chicago PS1 experimental, Havana, Las Vegas, Rio, campanha, IA, colisões, GLBs, animações, renderização, áudio, desempenho, mobile, saves, QA, arquitetura e publicação.
 
 > **REGRA DE USO:** A partir de cada revisão, consultar os P0 abertos, escolher uma causa estrutural, reproduzir ANTES, aplicar correção, executar testes DEPOIS, registrar evidência e atualizar este arquivo no mesmo commit. Não trocar [ ] por [x] com base apenas em código presente ou teste simulado. Preservar tarefas concluídas como histórico, não simplesmente apagá-las.
+
+### R89 — Atividades, mapa ampliável, rota A*, HUD e otimização (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
+
+- [x] CP07: 13 atividades modulares + colecionáveis + contratos (14/15). [ ] Corrida contra IA.
+- [x] CP12: mapa em tela cheia com filtros e destino por clique; rota pelo grafo dirigível no mapa/radar; estrelas de procurado.
+- [x] CP14: MSAA por preset, powerPreference, radar 30 Hz, anisotropia, proxies melhores. Baixo: Chicago 1,92 → 13,57 FPS relativos.
+- [ ] CP02 (54 setores PS1), CP03, CP08, CP09 (comportamento policial por nível), CP10, CP11; hardware real.
+Relatório: `docs/EXPANSAO-R89-ATIVIDADES-MAPA.md`.
+
+### R88 — Mundo aberto: economia, comércio, imóveis, trabalhos e otimizações (06/12/2026) — E2 Node + Chromium; E4/E5 pendentes
+
+- [x] CP01 baseline: 1.105/1.105 Node 22; sonda `tools/perf-probe.cjs` (FPS, 1% low, frame time, draw calls, triângulos, carga, heap) nas 4 cidades.
+- [x] P0 desempenho: LOD de veículos + presets + resolução dinâmica. Baixo: −72% a −82% triângulos, FPS relativo 2,9×–3,8× (SwiftShader).
+- [x] CP04 economia centralizada com recompensas idempotentes, save próprio com cópia de segurança, saves antigos intactos.
+- [x] CP05/CP06 comércio e imóveis funcionais nas 4 cidades (posições validadas por teste Chromium).
+- [~] CP07: 3 de 15 atividades (Táxi, Pizza, Transportadora).
+- [~] CP12: saldo/combustível/notificações no HUD, filtros do radar e menu de progresso; rota pelo grafo real pendente.
+- [ ] CP02, CP03, CP08, CP09, CP10, CP11 não iniciados nesta revisão.
+- [ ] Medição em GTX 1050 / Android real; Node 24 no CI; decimação dos GLBs de pedestres (~233 mil triângulos).
+Relatório: `docs/EXPANSAO-CP01-CP14-R88.md`.
 
 ### R77 — Chicago jogável: substituir quarteirões genéricos por referências urbanas do PS1 (03/11/2026) — implementação real; QA de física/Chromium
 

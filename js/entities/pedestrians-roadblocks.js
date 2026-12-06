@@ -336,9 +336,13 @@
                     (playerCar?{x:playerCar.x,z:playerCar.z}:
                     vehicles?.[0]||{x:0,z:-20});
                 this.recycleDistantPedestrians(focus,dt);
+                // CP14: o preset gráfico encurta o raio visível (GLBs
+                // de pedestres chegam a ~230 mil triângulos cada).
+                const pedCull=(typeof DriverGraphicsQuality!=='undefined'&&
+                    DriverGraphicsQuality.current?.pedCull)||235;
                 for(const p of this.pedestrians){
                     const dist=Math.hypot(p.x-focus.x,p.z-focus.z);
-                    p.mesh.visible=dist<235;
+                    p.mesh.visible=dist<235&&dist<pedCull;
                     if(!p.mesh.visible){
                         p.sleepTick=(p.sleepTick||0)+dt;
                         if(p.sleepTick<.5)continue;

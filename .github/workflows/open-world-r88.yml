@@ -1,0 +1,80 @@
+name: R88/R89 - Mundo aberto, atividades, mapa e desempenho
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'js/gameplay/driver-economy.js'
+      - 'js/gameplay/driver-open-world.js'
+      - 'js/render/driver-graphics-quality.js'
+      - 'js/gameplay/tanner-garage.js'
+      - 'js/physics/arcade-dynamics.js'
+      - 'js/engine/driver2-game-engine.js'
+      - 'index.html'
+      - 'tests/open-world-economy*.cjs'
+      - 'tools/perf-probe.cjs'
+      - 'js/gameplay/driver-side-activities.js'
+      - 'js/ui/driver-world-map.js'
+      - 'tests/side-activities-r89*.cjs'
+      - '.github/workflows/open-world-r88.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'js/gameplay/driver-economy.js'
+      - 'js/gameplay/driver-open-world.js'
+      - 'js/render/driver-graphics-quality.js'
+      - 'tests/open-world-economy*.cjs'
+permissions:
+  contents: read
+jobs:
+  logic:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test tests/*.test.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Serve game
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/r88-http.log 2>&1 &
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:4173/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Economy, commerce, properties, jobs and LOD in real Chromium
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/open-world-economy-browser.cjs
+      - name: R89 activities, full-screen map and A* route in real Chromium
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/side-activities-r89-browser.cjs
+      - name: Relative performance probe (SwiftShader, comparison only)
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: |
+          node tools/perf-probe.cjs --label ci-baixo --preset baixo --seconds 6
+          node tools/perf-probe.cjs --label ci-muito-baixo --preset muito_baixo --seconds 6
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-world-r88
+          path: qa-artifacts/
+          if-no-files-found: warn

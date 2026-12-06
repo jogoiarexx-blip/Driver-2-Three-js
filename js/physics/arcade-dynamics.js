@@ -46,7 +46,10 @@ class DriverArcadePhysics {
         if (forwardThrottle > 0) {
             vehicle.speed += vehicle.accel * (burnoutKey ? 1.27 : 1) * dt;
         } else if (forwardThrottle < 0) {
-            vehicle.speed -= vehicle.accel * (vehicle.speed > 1 ? 1.95 : 0.78) * dt;
+            // CP05: melhoria de freios da oficina (padrão 1 = original).
+            const brakeUp = Number.isFinite(vehicle.brakeMultiplier) ?
+                this.clamp(vehicle.brakeMultiplier, 1, 1.5) : 1;
+            vehicle.speed -= vehicle.accel * (vehicle.speed > 1 ? 1.95 * brakeUp : 0.78) * dt;
         } else {
             vehicle.speed *= Math.exp(-0.85 * dt);
         }
@@ -78,7 +81,10 @@ class DriverArcadePhysics {
         const lateralTarget = -centrifugal *
             (slide ? 12.7 : wetRoad ? 6.0 : 3.6) * secretDrift;
         vehicle.lateralVelocity += (lateralTarget - vehicle.lateralVelocity) *
-            this.response(slide ? 4.4 : wetRoad ? 4.3 : 8.5, dt);
+            this.response(slide ? 4.4 : (wetRoad ? 4.3 : 8.5) *
+                // CP05: suspensão melhorada estabiliza mais rápido.
+                (Number.isFinite(vehicle.gripMultiplier) ?
+                    this.clamp(vehicle.gripMultiplier, 1, 1.4) : 1), dt);
         vehicle.isBurnout = burnoutKey && (forwardThrottle > 0 || steerInput !== 0);
         // Curvas rápidas também devem cantar pneu, sem exigir Shift.
         const fastCorner = absSpeed > 22 &&

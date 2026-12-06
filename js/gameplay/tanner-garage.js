@@ -6,9 +6,18 @@ class DriverTannerGarage {
     static KEY='driver2-tanner-garage-v1';
     static VERSION=1;
     static MAX_CARS=5;
+    // CP06: propriedades compradas ampliam a garagem (até 20 vagas).
+    static HARD_LIMIT=20;
     constructor(storage){
         this.storage=storage;
+        this.capacity=this.constructor.MAX_CARS;
         this.cars=this.read();
+    }
+    setCapacity(n){
+        const c=Math.max(this.constructor.MAX_CARS,
+            Math.min(this.constructor.HARD_LIMIT,Math.floor(Number(n)||0)));
+        this.capacity=c;
+        return c;
     }
     static sanitize(item){
         if(!item||typeof item!=='object')return null;
@@ -31,11 +40,13 @@ class DriverTannerGarage {
     read(){
         try{
             const raw=this.storage?.getItem(this.constructor.KEY);
-            if(!raw||raw.length>6000)return [];
+            if(!raw||raw.length>24000)return [];
             const obj=JSON.parse(raw);
             if(obj?.version!==this.constructor.VERSION ||
                 !Array.isArray(obj.cars))return [];
-            return obj.cars.slice(0,this.constructor.MAX_CARS).
+            // Ler até o limite máximo: a capacidade extra vem do save
+            // de economia, carregado depois; nunca descartar carros.
+            return obj.cars.slice(0,this.constructor.HARD_LIMIT).
                 map(this.constructor.sanitize).filter(Boolean);
         }catch(_){return []}
     }
@@ -58,7 +69,7 @@ class DriverTannerGarage {
         });
     }
     canStore(vehicle){
-        return this.cars.length<this.constructor.MAX_CARS &&
+        return this.cars.length<(this.capacity||this.constructor.MAX_CARS) &&
             !!vehicle && !vehicle.isPolice && !vehicle.isTarget &&
             !vehicle.isSecret;
     }

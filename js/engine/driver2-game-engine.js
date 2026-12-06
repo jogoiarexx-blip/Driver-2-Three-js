@@ -17,7 +17,15 @@
 
                 this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 620);
                 this.cameraRig = new DriverCameraRig();
-                this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+                // CP14: MSAA custa caro em GPU integrada/celular; os presets
+                // Muito Baixo/Baixo desligam (vale a partir do carregamento).
+                // powerPreference pede a GPU dedicada em notebooks híbridos.
+                const gqPreset=typeof DriverGraphicsQuality!=='undefined'?
+                    DriverGraphicsQuality.resolve(DriverGraphicsQuality.read(
+                        DriverGraphicsQuality.storage())):null;
+                this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas,
+                    antialias: gqPreset?gqPreset.antialias!==false:true,
+                    powerPreference:'high-performance' });
                 // Definir DPR antes do primeiro setSize evita alocar duas
                 // vezes o framebuffer WebGL na inicialização.
                 // R58: desktop anti-aliased edges can use extra actual
@@ -71,6 +79,11 @@
                     (()=>{try{return window.localStorage}catch(e){return null}})()
                 );
                 this.tannerGarage=new DriverTannerGarage(this.homeSave.storage);
+                // CP04-CP07: economia, comércio, propriedades e trabalhos.
+                this.openWorld=typeof DriverOpenWorld!=='undefined'&&
+                    typeof DriverEconomy!=='undefined'?new DriverOpenWorld(this):null;
+                // CP12: mapa ampliável (Tab / botão 🗺).
+                this.worldMap=typeof DriverWorldMap!=='undefined'?new DriverWorldMap(this):null;
                 this.garagePanelOpen=false;
                 this.navigationHome=false;
                 this.debugVehiclePhysics=false;
@@ -105,6 +118,13 @@
                 // Ciclo visual independente da geometria das cidades.
                 this.dayNight=typeof DriverDayNightCycle!=='undefined'?
                     new DriverDayNightCycle(this):null;
+                // CP14: preset gráfico (Muito Baixo/Baixo/Médio/Alto),
+                // LOD de veículos e resolução dinâmica.
+                if(typeof DriverGraphicsQuality!=='undefined'){
+                    DriverGraphicsQuality.apply(this,DriverGraphicsQuality.read(
+                        DriverGraphicsQuality.storage()));
+                    DriverGraphicsQuality.bindMenu(this);
+                }
                 this.felony = 0;
                 this.roadblocksSpawned = false;
                 this.missionType = 'freeroam';
@@ -573,6 +593,7 @@
             }
 
             startMission(type) {
+                this.openWorld?.onMainMissionStart(type);
                 if(type.startsWith('story_'))this.storyCampaign=true;
                 if(typeof DriverRegionalMissions!=='undefined' &&
                     DriverRegionalMissions.isRegional(type)){
@@ -1204,6 +1225,8 @@
 
             nearSaveDesk() {
                 const place=this.interiorPlace;
+                // CP06: imóveis comprados com serviço de save também valem.
+                if(this.openWorld?.nearOwnedSavePoint())return true;
                 if(this.mode!=='on_foot'||place?.id!=='home'||!place.savePoint)return false;
                 const pos=this.tanner.group.position;
                 return Math.hypot(pos.x-place.savePoint.x,pos.z-place.savePoint.z)<3.6;
@@ -2289,6 +2312,8 @@
                     DriverClassicGames.dispose(this);
                 if(!failed){
                     this.completedMissions.add(finishedType);
+                    // CP04: recompensa paga uma única vez por missão.
+                    this.openWorld?.onMissionComplete(finishedType);
                     if(typeof DriverRegionalMissions!=='undefined' &&
                         DriverRegionalMissions.isRegional(finishedType))
                         this.chapterProgress.completeRegional(finishedType);
@@ -2651,7 +2676,13 @@
                                 'INDEPENDENTES':'INTEGRADAS NA MALHA');
                     }
                 }
-                this.drawRadar();
+                // CP14: o radar 2D não precisa de 60 Hz; 30 Hz basta e
+                // poupa CPU em celulares (teste/código chamam drawRadar direto).
+                const radarNow=performance.now();
+                if(!this._radarAt||radarNow-this._radarAt>=32||radarNow<this._radarAt){
+                    this._radarAt=radarNow;
+                    this.drawRadar();
+                }
             }
 
             updateInteriorHUD() {
@@ -3179,6 +3210,7 @@
                     }
                 }
 
+                this.openWorld?.drawRadar(ctx,pos,scale,radarLabel);
                 ctx.restore();
 
                 // Seta central do Jogador (Tanner)
@@ -3366,7 +3398,9 @@
                     this.camera.aspect = window.innerWidth / window.innerHeight;
                     this.camera.updateProjectionMatrix();
                     const coarse=window.matchMedia?.('(pointer: coarse)').matches;
-                    this.renderer.setPixelRatio(Math.min(
+                    const dyn=typeof DriverGraphicsQuality!=='undefined'?
+                        DriverGraphicsQuality.pixelRatio(this):null;
+                    this.renderer.setPixelRatio(dyn!=null?dyn:Math.min(
                         Number(window.devicePixelRatio)||1,coarse?
                         (this._r85MobileRender?.mode==='reduced'?1:1.5):1.85));
                     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -3656,7 +3690,10 @@
                 // The HUD uses actual frame time: physics dt is
                 // clamped and can falsely report 20 FPS at 3 real FPS.
                 this.fpsTimer += Math.max(0,Math.min(rawDt,1));
-                if(typeof DriverChicagoIndoorNavigationR85!=='undefined')
+                if(typeof DriverGraphicsQuality!=='undefined'&&
+                    this._graphicsQuality?.dynamic)
+                    DriverGraphicsQuality.updateDynamicResolution(this,rawDt);
+                else if(typeof DriverChicagoIndoorNavigationR85!=='undefined')
                     DriverChicagoIndoorNavigationR85.adaptMobileRender(
                         this,rawDt);
                 if (this.fpsTimer >= 0.5) {
@@ -3775,6 +3812,7 @@
                 if(typeof DriverRegionalMissions!=='undefined')
                     DriverRegionalMissions.animate(this,dt);
                 this.updateFelonyAndMissions(dt);
+                this.openWorld?.update(dt);
                 this.updateCamera(dt);
                 if(this.dayNight)this.dayNight.update(dt);
                 if(this.roadLightFx)this.roadLightFx.update(dt);
@@ -3820,6 +3858,10 @@
                     context.classList.toggle('hidden',!this.missionActive);
                 }
                 this.updateInteriorHUD();
+                if(typeof DriverGraphicsQuality!=='undefined')
+                    DriverGraphicsQuality.updateVehicleLOD(this,now);
+                if(typeof DriverGraphicsQuality!=='undefined')
+                    DriverGraphicsQuality.applyAnisotropy(this);
                 this.renderer.render(this.scene, this.camera);
             }
         }
