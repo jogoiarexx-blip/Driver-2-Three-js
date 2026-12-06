@@ -240,6 +240,8 @@ class DriverPlaceInteriorsR94 {
         if(city._spatialCollisions)city._spatialCollisions.boxes=null;
         interior.r94Group=group;interior.r94Meshes=meshes;interior.r94Boxes=boxes;
         interior.r94Loaded=true;
+        if(interior.kind==='delegacia'&&typeof DriverGame!=='undefined'&&DriverGame.openWorld?.jailed)
+            this.syncPrisoners(DriverGame.openWorld);
         return true;
     }
     static leave(city,interior){
@@ -267,6 +269,29 @@ class DriverPlaceInteriorsR94 {
         for(const b of room.r94Boxes||[])
             if(x>b.minX-radius&&x<b.maxX+radius&&z>b.minZ-radius&&z<b.maxZ+radius)return true;
         return false;
+    }
+    /** Presos visíveis nas celas da delegacia (até 3), conforme os suspeitos detidos. */
+    static syncPrisoners(ow){
+        const g=ow.game,city=g.city;
+        const room=(city?.interiors||[]).find(i=>i.r94&&i.kind==='delegacia');
+        if(!room?.r94Loaded||!room.r94Group||typeof THREE==='undefined')return;
+        room.r94Group.children.filter(o=>o.name==='r94-prisoner').forEach(o=>{
+            room.r94Group.remove(o);});
+        const n=Math.min(3,ow.jailed||0);
+        const cells=[-9.4,-5.4,-1.4],suits=[0xea580c,0xea580c,0xea580c];
+        for(let i=0;i<n;i++){
+            const grp=new THREE.Group();grp.name='r94-prisoner';
+            const body=new THREE.Mesh(new THREE.BoxGeometry(.5,.9,.3),new THREE.MeshLambertMaterial({color:suits[i]}));
+            body.position.y=1.0;
+            const head=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),new THREE.MeshLambertMaterial({color:0xfdba74}));
+            head.position.y=1.65;
+            const legs=new THREE.Mesh(new THREE.BoxGeometry(.4,.55,.25),new THREE.MeshLambertMaterial({color:0xc2410c}));
+            legs.position.y=.3;
+            grp.add(body,head,legs);
+            grp.position.set(room.inside.x+cells[i]+.3,0,room.inside.z+8.3);
+            grp.rotation.y=Math.PI;
+            room.r94Group.add(grp);
+        }
     }
     static nearCounter(interior,pos,radius=3.4){
         return !!interior?.counter&&Math.hypot(pos.x-interior.counter.x,pos.z-interior.counter.z)<=radius;

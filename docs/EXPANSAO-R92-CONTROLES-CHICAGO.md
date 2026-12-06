@@ -82,3 +82,17 @@ Pedido: remover placas que não fazem sentido, imóveis diferentes entre si com 
 - **Interiores:** rodapé, friso, luminárias e vigas; hospital com leitos, cortinas, monitores, recepção com cadeiras, raio-X e macas; delegacia com **cadeia (3 celas)**, beliches, quadro de procurados e mesas. Trabalho de policial na delegacia: "Policial: perseguição".
 
 **Limites:** vozes dependem do navegador (sem vozes instaladas só há legenda); sem teste em hardware real/controle físico; jogador ainda não prende o suspeito na cela.
+
+### R95 (complemento) — Policial, cadeia e mira
+- **Trabalho de policial:** na delegacia, "Policial: perseguição" — abalroe o suspeito do trânsito até detê-lo e **leve-o à delegacia**; ele fica preso (até 3 presos aparecem nas celas ao entrar).
+- **Mira da pistola:** a pose agora é calculada em espaço de mundo (braço e antebraço apontam para a frente do Tanner; cano alinhado ao tiro), independente dos eixos do esqueleto.
+
+### R95 (complemento) — Diário de missões
+Painel de resumo (K) com o **Diário de missões**: 15 missões da campanha por capítulo (Chicago, Havana, Las Vegas, Rio) marcadas como concluída, próxima ou bloqueada, com recompensa em dinheiro virtual. Lógica pura em `DriverCampaignFlow.journal` (teste `tests/mission-journal-r95.test.cjs`).
+
+## R96 — Campanha validada, salto e malha de Chicago ampliada
+
+- **Campanha:** `tests/campaign-r96-browser.cjs` inicia as **15 missões** (Chicago 8, Havana 1, Las Vegas 3, Rio 3) cada uma na sua cidade, confere objetivo e alvo, conclui pelo caminho real de conclusão, confere que a recompensa é paga **uma vez** e que o diário marca como feita. É teste de integração: **não substitui jogar cada missão** (não dirige os trajetos).
+- **Salto do Tanner:** `Space` a pé (B no controle). Altura ~0,9 m, custa 12% de fôlego, não repete segurando, não salta sem fôlego, som ao saltar/cair. Obstáculos baixos que respeitam altura podem ser transpostos.
+- **CP02 — malha de Chicago:** a rota A* (`DriverPursuitNavigation`) cobria só ±320 m; agora cobre todo o mundo quando origem ou destino ficam além disso (limite 900 nós). Missões atuais ficam idênticas. Medido (`chicago/sector-validation-r96.json`): **47 setores com via ligada** (antes 21), 1 com degrau, 5 isolados (00_05, 03_10, 04_09, 04_10, 06_07), 1 sem via. **Nenhum certificado** — falta teste humano (E4) e dispositivo real (E5).
+- **Não feito nesta rodada:** animação de roubo de carro; armas além da pistola; escalada real de muros.

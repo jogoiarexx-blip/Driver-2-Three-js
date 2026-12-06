@@ -4,6 +4,10 @@ Recriação experimental de Driver 2 para navegador, baseada em Three.js. O proj
 
 > **Checklist permanente do desenvolvimento:** [AUDITORIA-MESTRA-DRIVER2.md](AUDITORIA-MESTRA-DRIVER2.md). Contém avaliação de Chicago, gameplay, física, GLBs, performance, arquitetura, QA e prioridades P0–P3. **Consultar e atualizar em toda revisão**, com testes antes/depois, evidências, pendências e deploy. A auditoria inicial registrou 920/940 (20 falhas) na R58. A R59 recuperou a suíte de lógica: **942/942 testes verdes em Node 22 e 24** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600150)), com smoke Chromium das quatro cidades **aprovado** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600145)). A homologação Chromium, saves, partida integral e mobile segue separada; Pages publicado não equivale a jogo certificado.
 
+## R96 — Campanha validada, salto e malha de Chicago ampliada (06/12/2026)
+
+15 missões iniciam/concluem/pagam uma vez em Chromium real; Tanner salta; rotas de Chicago passam de 21 para 47 setores com via ligada (medido, nenhum certificado). Detalhes: `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.
+
 ## R95 — Arma, vozes, bairros na tela e locais reais (06/12/2026)
 
 Posto/oficina/loja como edifícios de verdade; nome do bairro na tela (sem placas); pistola do Tanner (sacar `B`, atirar, recarregar `Z`, guardar); sons de passos, tiros e ambiente; vozes e conversa (`Y`) com pedestres; interiores com cadeia na delegacia e hospital completo. Detalhes: `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.

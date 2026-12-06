@@ -411,6 +411,16 @@
                 this.foodBoost=Math.max(0,(this.foodBoost||0)-dt);
                 const velocity = speed * moveDir *
                     (this.foodBoost>0&&sprinting&&!wetBefore?1.15:1);
+                // R96: salto. A altura do salto é um deslocamento sobre o chão.
+                const jy0=this.jumpY||0;
+                if(jy0)this.group.position.y-=jy0;
+                const wantJump=!!input.handbrake;
+                if(wantJump&&!this._jumpHeld&&!jy0&&!this.jumpV&&!wetBefore&&
+                    (this.stamina??100)>=12&&!this.isSitting){
+                    this.jumpV=6.2;this.stamina=Math.max(0,(this.stamina??100)-12);
+                    this.onJump?.();
+                }
+                this._jumpHeld=wantJump;
                 const beforeX=this.group.position.x;
                 const beforeZ=this.group.position.z;
 
@@ -436,7 +446,7 @@
                                 this.group.position.x,this.group.position.z,
                                 this.group.position.y,nx,nz,targetY));
                         return {targetY,ok:validGrade&&
-                            !cityBuilder.isPointBlocked(nx,nz,0.55,targetY)};
+                            !cityBuilder.isPointBlocked(nx,nz,0.55,targetY+jy0)};
                     };
                     const indoor=
                         typeof DriverChicagoIndoorNavigationR85!=='undefined'?
@@ -469,6 +479,13 @@
                     }
                 }
 
+                if(this.jumpV||jy0){
+                    this.jumpV=(this.jumpV||0)-20*dt;
+                    let jy=jy0+this.jumpV*dt;
+                    if(jy<=0){jy=0;this.jumpV=0;this.onLand?.();}
+                    this.jumpY=jy;
+                    this.group.position.y+=jy;
+                }else this.jumpY=0;
                 const actuallyMoved=Math.hypot(
                     this.group.position.x-beforeX,
                     this.group.position.z-beforeZ)>.004;

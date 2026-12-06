@@ -13,6 +13,33 @@ class DriverCampaignFlow {
     static RIO=[
         'story_rio_barge','story_rio_jericho','story_rio_helicopter'
     ];
+    /** R95: títulos para o diário de missões. */
+    static TITLES={
+        story_tipoff:'A denúncia',story_witness:'A testemunha',story_train:'Perseguição ao trem',
+        story_drop:'A entrega',story_safehouse:'Fuga do esconderijo',story_intruder:'O intruso',
+        story_caine:'O complexo de Caine',story_leaving:'Deixando Chicago',story_havana_lead:'A pista em Havana',
+        story_vegas_ambulance:'Ambulância em Las Vegas',story_vegas_c4:'Sabotagem C4',story_vegas_heist:'O assalto',
+        story_rio_barge:'A balsa no Rio',story_rio_jericho:'Jericho',story_rio_helicopter:'O helicóptero'
+    };
+    static CHAPTERS=['chicago','havana','vegas','rio'];
+    static list(chapter){
+        return chapter==='vegas'?this.VEGAS:chapter==='rio'?this.RIO:
+            chapter==='havana'?['story_havana_lead']:this.CHICAGO;
+    }
+    /**
+     * Diário: por capítulo, cada missão com estado ('done' | 'next' | 'locked').
+     * Pura (sem DOM) para teste.
+     */
+    static journal(completed,rewardFn){
+        return this.CHAPTERS.map(ch=>{
+            const nextType=this.next(ch,completed);
+            return {chapter:ch,title:this.chapterTitle(ch),missions:this.list(ch).map(type=>({
+                type,title:this.TITLES[type]||type,
+                state:completed?.has(type)?'done':type===nextType?'next':'locked',
+                reward:rewardFn?rewardFn(type):0
+            }))};
+        });
+    }
     static next(chapter,completed){
         if(chapter==='vegas'||chapter==='rio'){
             for(const type of (chapter==='vegas'?this.VEGAS:this.RIO))

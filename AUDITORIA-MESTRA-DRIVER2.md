@@ -595,3 +595,7 @@ Para declarar uma funcionalidade como **PRONTA**, cumprir todos os pontos aplic�
 - Antes: placas aéreas e painel "Central" com todos os trabalhos. Depois: fachadas na parede, interiores sob demanda, trabalho por veículo (X) e por local.
 - Testes: 1172 Node verdes; Chromium (SwiftShader): places-r94, economia, atividades, controle, HUD, portas, Tanner, identidade — verdes; corrida policial é instável conhecida (passa na repetição).
 - Pendências: placas de bairro (GREEKTOWN…), galpão simples em outras cidades, iluminação noturna das janelas, hardware real.
+
+## R96 (06/12/2026)
+- Campanha: 15 missões em Chromium real (integração). Salto do Tanner. Malha A* de Chicago ampliada: 47/54 setores alcançáveis (antes 21). Nenhum certificado (E4/E5 pendentes).
+- Pendências: roubo de carro animado, armas extras, escalada, hardware real, Node 24/Pages, save unificado, compressão/instanciamento.

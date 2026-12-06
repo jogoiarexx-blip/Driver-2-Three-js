@@ -17,6 +17,7 @@ const inv=JSON.parse(fs.readFileSync(path.join(__dirname,'..','chicago','sector-
    args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:960,height:540}});
  page.setDefaultTimeout(300000);
+ if(process.env.THREE_LOCAL){await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js|cdn\.jsdelivr\.net\/npm\/three@0\.128\.0\/examples\/js\/loaders\/GLTFLoader\.js/,r=>r.fulfill({path:/GLTF/.test(r.request().url())?process.env.THREE_LOCAL+'/examples/js/loaders/GLTFLoader.js':process.env.THREE_LOCAL+'/build/three.min.js',contentType:'application/javascript'}));}
  await page.route(/fonts\.googleapis|fonts\.gstatic|cdn\.tailwindcss/,r=>r.abort());
  await page.addInitScript(()=>{
    localStorage.setItem('driver2-menu-preferences-v1',JSON.stringify({models:false,scanlines:false,reducedMotion:true}));
@@ -71,7 +72,6 @@ const inv=JSON.parse(fs.readFileSync(path.join(__dirname,'..','chicago','sector-
  await browser.close();
  const ext=rows.extent+80; // meia quadra de folga
  const classify=r=>r.outsideWorld===r.samples?'fora-do-mundo-jogavel':
-   (r.goal&&(Math.abs(r.goal.x)>ext||Math.abs(r.goal.z)>ext))?'alem-da-malha-dirigivel':
    r.laneSamples===0?'sem-via-medida':
    r.reachableByAStar?(r.maxHeightStep>1.2?'via-ligada-com-degrau':'via-ligada'):'via-isolada';
  const sectors=rows.rows.map(r=>({...r,verdict:classify(r),certifiedForGameplay:false,

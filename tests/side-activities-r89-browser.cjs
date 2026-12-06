@@ -136,7 +136,10 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
         out.escapeDone=!ow.job;
         // Perseguição: suspeito real do trânsito
         r=ow.startJob('perseguicao');out.chaseStart=r.ok||r.error;
-        if(r.ok){const s=ow.job.target;s.damage=(s.damage||0)+40;await tick(2);out.chaseDone=!ow.job;}
+        if(r.ok){const s=ow.job.target;s.damage=(s.damage||0)+40;await tick(2);
+            out.chaseStage=ow.job?.stage;                        // R95: leve o suspeito à delegacia
+            if(ow.job&&ow.job.stages[ow.job.index]?.kind==='goto'){go(ow.job.stages[ow.job.index].target);await tick(40);}
+            out.chaseDone=!ow.job;out.jailed=ow.jailed||0;}
         // Recuperação: entrar no carro pedido
         r=ow.startJob('recuperacao');out.recoverStart=r.ok||r.error;
         if(r.ok){const t=ow.job.target;out.parked=t.missionParked;
@@ -156,7 +159,7 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
     assert.equal(acts.trialStart,true);assert.equal(acts.trialDone,true);
     assert.equal(acts.escapeStart,true);assert.match(acts.stars,/★★★★☆/);
     assert.equal(acts.escapeDone,true);
-    assert.equal(acts.chaseStart,true);assert.equal(acts.chaseDone,true);
+    assert.equal(acts.chaseStart,true);assert.equal(acts.chaseDone,true);assert.equal(acts.jailed,1,'R95: suspeito preso na cadeia');
     assert.equal(acts.recoverStart,true);assert.equal(acts.parked,true);
     assert.equal(acts.recoverStage,'deliver');assert.equal(acts.recoverDone,true);
     assert.equal(acts.parkStart,true);assert.equal(acts.parkDone,true);

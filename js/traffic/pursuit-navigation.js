@@ -53,9 +53,18 @@ class DriverPursuitNavigation {
         if(!city||!from||!goal)return null;
         const limit=Math.min(this.LIMIT,Math.max(80,
             Number(city.roadExtent)||this.LIMIT));
-        const clamp=v=>Math.max(-limit,Math.min(limit,this.nearest(v)));
-        const start=this.node(clamp(from.x),clamp(from.z));
-        const end=this.node(clamp(goal.x),clamp(goal.z));
+        // R96 (CP02): rotas até setores além de ±320 m (mundo Chicago 992×1824 m).
+        // Só ativa quando origem ou destino estão fora da malha antiga, então o
+        // comportamento de todas as missões atuais fica idêntico.
+        const wb=city.worldBounds;
+        const wide=!!wb&&city.preset?.id==='chicago'&&[from,goal].some(p=>
+            Math.abs(p.x)>limit||Math.abs(p.z)>limit);
+        const B=wide?{minX:wb.minX+40,maxX:wb.maxX-40,minZ:wb.minZ+40,maxZ:wb.maxZ-40}:
+            {minX:-limit,maxX:limit,minZ:-limit,maxZ:limit};
+        const cx=v=>Math.max(B.minX,Math.min(B.maxX,this.nearest(v)));
+        const cz=v=>Math.max(B.minZ,Math.min(B.maxZ,this.nearest(v)));
+        const start=this.node(cx(from.x),cz(from.z));
+        const end=this.node(cx(goal.x),cz(goal.z));
         if(!this.clear(city,from,start)||!this.clear(city,end,goal))
             return null;
         if(this.distance(from,goal)<35&&this.clear(city,from,goal))
@@ -68,7 +77,8 @@ class DriverPursuitNavigation {
         const closed=new Set();
         let found=false;
         const offsets=[[80,0],[-80,0],[0,80],[0,-80]];
-        while(open.length && closed.size<150){
+        const cap=wide?900:150;
+        while(open.length && closed.size<cap){
             open.sort((a,b)=>a.f-b.f);
             const curr=open.shift(),here=curr.node,k=key(here);
             if(closed.has(k))continue;
@@ -76,7 +86,7 @@ class DriverPursuitNavigation {
             closed.add(k);
             for(const [dx,dz] of offsets){
                 const next=this.node(here.x+dx,here.z+dz);
-                if(Math.abs(next.x)>limit||Math.abs(next.z)>limit)continue;
+                if(next.x<B.minX||next.x>B.maxX||next.z<B.minZ||next.z>B.maxZ)continue;
                 const nk=key(next);
                 if(closed.has(nk)||!this.edge(city,here,next))continue;
                 const cost=curr.g+this.STEP;

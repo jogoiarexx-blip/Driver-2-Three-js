@@ -302,7 +302,7 @@ class DriverOpenWorld {
         const g=this.game,city=g.city;
         this.disposeMarkers();
         this.cancelJob('Cidade alterada: trabalho cancelado.');
-        this.pendingJob=null;
+        this.pendingJob=null;this.jailed=0;
         if(typeof DriverPlaceInteriorsR94!=='undefined')DriverPlaceInteriorsR94.unregisterAll(city);
         this.cityKey=g.currentCityKey;
         this.cityGroup=city.cityGroup||null;
@@ -745,6 +745,11 @@ class DriverOpenWorld {
             this.toast(r.text);return;
         }
         if(r.event!=='done')return;
+        if(j.jailed){
+            this.jailed=(this.jailed||0)+1;
+            if(typeof DriverPlaceInteriorsR94!=='undefined')DriverPlaceInteriorsR94.syncPrisoners(this);
+            this.toast('🚔 Suspeito preso! Veja a cela na delegacia.');
+        }
         // Conclusão: dano reduz o pagamento, como uma corrida de verdade.
         const dmg=Math.max(0,(j.car?.damage||0)-j.startDamage);
         const quality=Math.min(j.quality??1,1-Math.min(.6,dmg/100));
@@ -1161,6 +1166,7 @@ class DriverOpenWorld {
                 row('Garagem','<small>'+(g.tannerGarage?.cars.length||0)+' / '+this.garageCapacity()+' vagas</small>')+
                 row('Melhorias','<small>motor '+(s.upgrades.engine||0)+' • freios '+(s.upgrades.brakes||0)+
                     ' • suspensão '+(s.upgrades.suspension||0)+'</small>')+
+                this.renderJournal(row)+
                 '<h3 style="font-size:14px;margin-top:10px">Últimas transações</h3>'+
                 (s.transactions.slice(-10).reverse().map(t=>row('<small>'+t.reason+'</small>',
                     '<b style="color:'+(t.amount>=0?'#4ade80':'#fb7185')+'">'+(t.amount>=0?'+':'')+F(t.amount)+'</b>')).join('')||
@@ -1170,6 +1176,23 @@ class DriverOpenWorld {
 <div style="display:flex;justify-content:space-between"><small>Saldo: <b style="color:#4ade80">${F(e.balance)}</b></small>
 <small>Esc fecha</small></div><div class="tabs">${tabs}</div><div class="msg"></div>${body}
 <div style="text-align:right;margin-top:10px">${btn('close','','Fechar',false,true)}</div></div>`;
+    }
+    /** R95: diário de missões da campanha (concluída / próxima / bloqueada). */
+    renderJournal(row){
+        if(typeof DriverCampaignFlow==='undefined')return '';
+        const done=this.game.completedMissions||new Set();
+        const cur=this.game.currentCityKey;
+        const j=DriverCampaignFlow.journal(done,DriverOpenWorld.missionReward);
+        const icon={done:'✅',next:'▶️',locked:'🔒'};
+        let h='<h3 style="font-size:14px;margin-top:10px">Diário de missões</h3>';
+        for(const ch of j){
+            const total=ch.missions.length,n=ch.missions.filter(m=>m.state==='done').length;
+            h+=row('<b>'+ch.title+'</b>'+(ch.chapter===cur?' <small>(você está aqui)</small>':''),
+                '<small>'+n+'/'+total+'</small>');
+            h+=ch.missions.map(m=>'<small style="display:block;margin-left:8px">'+icon[m.state]+' '+m.title+
+                (m.state==='done'?'':' • $'+m.reward)+'</small>').join('');
+        }
+        return h;
     }
     renderBusiness(p,car,btn,row,F){
         const e=this.economy,u=e.state.upgrades,disc=this.discount();

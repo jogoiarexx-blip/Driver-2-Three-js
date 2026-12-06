@@ -154,6 +154,10 @@ class DriverTannerWeaponR95 {
                 this.mag+=take;this.reserve-=take;this.updateHud();
             }
         }
+        const Tn=g.tanner;
+        if(Tn&&!Tn._r96Hooks){Tn._r96Hooks=true;
+            Tn.onJump=()=>g.audio?.playFootstep?.(g.interiorPlace?'indoor':'concrete',true);
+            Tn.onLand=()=>g.audio?.playFootstep?.(g.interiorPlace?'indoor':'concrete',true);}
         this.footsteps(dt);
         // Gatilho mantido (mouse / U / RT) = tiro automático lento.
         if(this.drawn&&g.input?.fire)this.fire();
@@ -188,17 +192,50 @@ class DriverTannerWeaponR95 {
         }
         this._lp={x:p.x,z:p.z};
     }
+    /**
+     * Mira em espaço de mundo (independe dos eixos locais do esqueleto Mixamo):
+     * o braço direito aponta para a frente do Tanner, o antebraço acompanha e a
+     * pistola fica alinhada com a direção do tiro.
+     */
     applyPose(){
-        const rig=this.game.tanner?.vehicleBoneRig;
-        if(!rig||this.pose<.02)return;
-        const arm=rig.found?.rightArm?.node;
-        const fore=rig.found?.rightForeArm?.node;
-        if(!arm||typeof THREE==='undefined')return;
-        const k=this.pose;
-        const q=DriverTannerWeaponR95._q||(DriverTannerWeaponR95._q=new THREE.Quaternion());
-        const e=DriverTannerWeaponR95._e||(DriverTannerWeaponR95._e=new THREE.Euler());
-        e.set(-1.2*k,0,-.1*k);q.setFromEuler(e);arm.quaternion.multiply(q);
-        if(fore){e.set(0,0,-.2*k);q.setFromEuler(e);fore.quaternion.multiply(q);}
+        const T=this.game.tanner,rig=T?.vehicleBoneRig?.found;
+        if(!rig||this.pose<.02||typeof THREE==='undefined')return;
+        const arm=rig.rightArm?.node,fore=rig.rightForeArm?.node,hand=rig.rightHand?.node;
+        if(!arm||!fore||!hand)return;
+        const k=Math.min(1,this.pose);
+        const C=DriverTannerWeaponR95._c||(DriverTannerWeaponR95._c={
+            pa:new THREE.Vector3(),pf:new THREE.Vector3(),ph:new THREE.Vector3(),
+            d0:new THREE.Vector3(),d1:new THREE.Vector3(),q:new THREE.Quaternion(),
+            w:new THREE.Quaternion(),pq:new THREE.Quaternion(),t:new THREE.Quaternion()});
+        const h=T.heading||0;
+        T.group.updateMatrixWorld(true);
+        const aim=new THREE.Vector3(Math.sin(h),.12,Math.cos(h)).normalize();
+        const rotateToward=(bone,childPos,target)=>{
+            bone.getWorldPosition(C.pa);
+            C.d0.copy(childPos).sub(C.pa).normalize();
+            C.q.setFromUnitVectors(C.d0,target);
+            C.t.identity().slerp(C.q,k);                        // fração k da rotação
+            bone.getWorldQuaternion(C.w);
+            C.w.premultiply(C.t);                              // nova orientação no mundo
+            if(bone.parent){bone.parent.getWorldQuaternion(C.pq);C.pq.invert();C.w.premultiply(C.pq);}
+            bone.quaternion.copy(C.w);
+            bone.updateMatrixWorld(true);
+        };
+        fore.getWorldPosition(C.pf);
+        rotateToward(arm,C.pf.clone(),aim);                    // braço → frente
+        hand.getWorldPosition(C.ph);
+        rotateToward(fore,C.ph.clone(),aim);                   // antebraço → frente
+        // Pistola: cano (+z local) alinhado à direção do tiro.
+        if(this.mesh&&this.parentKey==='hand'){
+            hand.getWorldQuaternion(C.w);C.w.invert();
+            C.q.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(aim.x,0,aim.z).normalize());
+            C.w.multiply(C.q);
+            this.mesh.quaternion.copy(C.w);
+            this.mesh.position.set(0,0,0);
+            // Empunhadura: desloca o modelo para a palma (em coordenadas do mundo → local).
+            const off=new THREE.Vector3(0,.0,.07).applyQuaternion(C.w);
+            this.mesh.position.copy(off);
+        }
     }
     // ---------------------------------------------------------------- HUD
     updateHud(){

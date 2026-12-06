@@ -182,8 +182,16 @@ class DriverSideActivities {
             if(!cars.length)return err('Nenhum suspeito em circulação.');
             const car=cars[Math.floor(Math.random()*cars.length)];
             job.target=car;job.meters=0;
-            job.stages=[{kind:'ram',id:'deliver',car,need:(car.damage||0)+35,
-                text:'Abalroe o suspeito',time:75}];
+            job.stages=[{kind:'ram',id:'catch',car,need:(car.damage||0)+35,
+                text:'Policial: abalroe o suspeito para detê-lo',time:75}];
+            // R94/R95: depois de detido, leve-o à delegacia (a cadeia).
+            const jail=(ow.places||[]).find(p=>p.type==='delegacia');
+            if(jail){
+                job.stages.push({kind:'goto',id:'deliver',target:{x:jail.lane.x,z:jail.lane.z},
+                    hold:1.2,radius:9,text:'Suspeito detido! Leve-o à delegacia',
+                    time:this.travelTime(Math.hypot(jail.lane.x-pos.x,jail.lane.z-pos.z),9,60)});
+                job.jailed=true;
+            }else job.stages[0].id='deliver';
             car._cp07Suspect=true;
             break;}
         case 'fuga':{
@@ -448,6 +456,7 @@ class DriverSideActivities {
             if(!t.root?.parent)return {event:'fail',text:'O suspeito escapou.'};
             if(Math.hypot(t.x-pos.x,t.z-pos.z)>420)return {event:'fail',text:'O suspeito escapou.'};
             if((t.damage||0)<s.need)return {};
+            if(job.jailed){t.speed=0;t.missionParked=true;t._cp07Arrested=true;}
             break;}
         case 'drift':
             if(car&&car.isDrifting&&speed>8)job.score=(job.score||0)+dt*speed*1.6;
