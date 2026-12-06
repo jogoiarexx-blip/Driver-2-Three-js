@@ -199,6 +199,11 @@ async function moveUntil(key,test,timeout=65000,arg=null){
     await step('reload and restore persisted save',async()=>{
       await page.reload({waitUntil:'domcontentloaded',timeout:60000});
       await ready();
+      // Let the ride create the same city fleet before restoring by slot.
+      await page.waitForFunction(count=>{
+        const game=window.DriverGame;
+        return game?.wrigleyCar&&game.openWorld?.places.length&&game.vehicles.length===count;
+      },saved.data.savedVehicleCount,{timeout:120000,polling:300});
       const rest=await page.evaluate(()=>{
         const g=window.DriverGame;
         const stored=g.homeSave.read();
@@ -219,7 +224,7 @@ async function moveUntil(key,test,timeout=65000,arg=null){
         saved.data.savedVehicleCount,{timeout:120000,polling:300});
       const last=await page.evaluate(()=>{
         const g=window.DriverGame;
-        return {count:g.vehicles.length,damage:g.vehicles.at(-1).damage,
+        return {count:g.vehicles.length,damage:g.wrigleyCar?.damage,
           pending:!!g._pendingVehicleRestore};
       });
       assert.equal(last.count,saved.data.savedVehicleCount);
