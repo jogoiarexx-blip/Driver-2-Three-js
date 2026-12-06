@@ -1190,6 +1190,8 @@
                     DriverChicagoAccessibleInteriorsR83.enter(this.city,place);
                 if(typeof DriverChicagoVerticalInteriorsR84!=='undefined')
                     DriverChicagoVerticalInteriorsR84.enter(this.city,place);
+                if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
+                    DriverPlaceInteriorsR94.enter(this.city,place);
                 this.tanner.setPosition(place.inside.x,0,place.inside.z-6,0);
                 this.cameraRig.lastMode=-1;this.cameraRig.focus=null;
                 document.getElementById('player-state-badge').textContent=
@@ -1199,6 +1201,8 @@
                 // confusing green-save-desk notice inside every building.
                 this.showSaveStatus?.(place.id==='home'?
                     'Aproxime-se da mesa verde para salvar.':
+                    place.r94?
+                        'Vá até o balcão e aperte E. Saída: porta verde. Pare no balcão para atender.':
                     place.r82Blueprint?
                         'Explore as salas laterais. Use E ou SAIR para voltar à rua.':
                     place.r83Blueprint?
@@ -1218,8 +1222,13 @@
                     DriverChicagoAccessibleInteriorsR83.leave(this.city,place);
                 if(typeof DriverChicagoVerticalInteriorsR84!=='undefined')
                     DriverChicagoVerticalInteriorsR84.leave(this.city,place);
+                if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
+                    DriverPlaceInteriorsR94.leave(this.city,place);
                 this.interiorPlace=null;
-                this.tanner.setPosition(place.door.x,0,place.door.z+4,Math.PI);
+                if(place.r94&&place.outPos)
+                    this.tanner.setPosition(place.outPos.x,0,place.outPos.z,
+                        Math.atan2(place.door.x-place.outPos.x,place.door.z-place.outPos.z)+Math.PI);
+                else this.tanner.setPosition(place.door.x,0,place.door.z+4,Math.PI);
                 this.cameraRig.lastMode=-1;this.cameraRig.focus=null;
                 document.getElementById('player-state-badge').textContent='TANNER (A PÉ)';
                 return true;
@@ -1502,6 +1511,8 @@
                     if(this.interiorPlace){
                         const pos=this.tanner.group.position;
                         if(this.nearSaveDesk()){this.saveAtHome();return;}
+                        if(this.interiorPlace.r94&&this.openWorld?.nearPlace){
+                            this.openWorld.openPanel(this.openWorld.nearPlace);return;}
                         if(typeof DriverChicagoAccessibleInteriorsR83!=='undefined'){
                             const message=DriverChicagoAccessibleInteriorsR83.interact(
                                 this.city,this.interiorPlace,pos);

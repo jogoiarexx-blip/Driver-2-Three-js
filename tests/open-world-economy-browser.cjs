@@ -39,6 +39,7 @@ async function boot(page){
     await page.route('**/GLTFLoader.js',r=>r.fulfill({contentType:'text/javascript',
         body:fs.readFileSync(path.join(threeDir,'examples/js/loaders/GLTFLoader.js'))}));
  }
+ if(process.env.THREE_LOCAL){await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js|cdn\.jsdelivr\.net\/npm\/three@0\.128\.0\/examples\/js\/loaders\/GLTFLoader\.js/,r=>r.fulfill({path:/GLTF/.test(r.request().url())?process.env.THREE_LOCAL+'/examples/js/loaders/GLTFLoader.js':process.env.THREE_LOCAL+'/build/three.min.js',contentType:'application/javascript'}));}
  await page.route(/fonts\.googleapis|fonts\.gstatic|cdn\.tailwindcss/,r=>r.abort());
  await page.addInitScript(()=>{
     localStorage.setItem('driver2-menu-preferences-v1',JSON.stringify({
@@ -95,6 +96,10 @@ async function boot(page){
         const shop=ow.places.find(p=>p.type==='oficina');
         g.playerCar.x=shop.lane.x;g.playerCar.z=shop.lane.z;g.playerCar.speed=0;
         g.playerCar.damage=40;g.playerCar.damageZones.front=60;
+        // R94: o atendimento fica no balcão, dentro do local.
+        const prevMode=g.mode;g.mode='on_foot';g.tanner.setVisible(true);
+        g.enterInterior(shop.interior);
+        const ct=shop.interior.counter;g.tanner.setPosition(ct.x,0,ct.z-1.2,0);
         ow.update(0.016);
         out.near=ow.nearPlace?.id;
         ow.openPanel(ow.nearPlace);
@@ -104,9 +109,11 @@ async function boot(page){
         out.repair=r.ok;out.damage=g.playerCar.damage;
         // Melhoria de motor muda a física real.
         const before=g.playerCar.maxSpeed;
-        ow.service('upgrade','engine');ow.updateFuel();
+        ow.service('upgrade','engine');
+        g.mode=prevMode;ow.updateFuel(); // a física tunada vale ao voltar a dirigir
         out.engineUp=g.playerCar.maxSpeed>before;
         ow.closePanel();out.unpaused=!g.isPaused;
+        g.mode='on_foot';g.leaveInterior();g.mode=prevMode;
         // Sem saldo: compra recusada, saldo intacto.
         const bal=e.balance;
         out.denied=!ow.service('buyProperty','chi-taxi').ok&&e.balance===bal;
@@ -137,6 +144,9 @@ async function boot(page){
     const job=await page.evaluate(async()=>{
         const g=window.DriverGame,ow=g.openWorld,e=ow.economy;
         const before=e.balance;
+        g.mode='driving';
+        const nt=ow.startJob('taxi');          // R94: sem táxi, recusa
+        g.playerCar.isTaxi=true;
         const s=ow.startJob('taxi');
         if(!s.ok)return {error:s.error};
         const id=ow.job.id;
@@ -148,15 +158,16 @@ async function boot(page){
         const done=!ow.job;
         // Reivindicar o mesmo id novamente não paga.
         const dup=e.claimReward(id,999).ok;
-        return {stage,done,paid:e.balance-before,dup};
+        return {stage,done,paid:e.balance-before,dup,needTaxi:!nt.ok};
     });
     report.job=job;
+    assert(job.needTaxi,'R94: corrida de táxi exige um táxi');
     assert.equal(job.stage,'deliver');
     assert(job.done&&job.paid>0&&!job.dup,'táxi pago uma vez');
     // 4) Trabalho é cancelado por missão principal.
     const cancel=await page.evaluate(()=>{
         const g=window.DriverGame,ow=g.openWorld;
-        ow.startJob('taxi');const had=!!ow.job;
+        g.playerCar.isTaxi=true;ow.startJob('taxi');const had=!!ow.job;
         ow.onMainMissionStart('story_tipoff');
         return {had,cancelled:!ow.job};
     });

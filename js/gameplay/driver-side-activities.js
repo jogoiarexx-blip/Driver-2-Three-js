@@ -18,7 +18,7 @@
  */
 class DriverSideActivities {
     static DEF={
-        taxi:{label:'Táxi',icon:'🚕',desc:'Leve passageiros ao destino.',need:'car',difficulty:1,
+        taxi:{label:'Táxi',icon:'🚕',desc:'Entre em qualquer táxi e aperte X. Leve passageiros ao destino.',need:'taxi',difficulty:1,
             base:90,perMeter:.9},
         pizza:{label:'Entrega de pizza',icon:'🍕',desc:'Entregas rápidas de motocicleta.',need:'motorcycle',difficulty:1,
             base:60,perMeter:.8},
@@ -38,7 +38,7 @@ class DriverSideActivities {
             base:320,perMeter:0},
         fuga:{label:'Fuga',icon:'💨',desc:'Você está sendo procurado: despiste a polícia.',need:'car',difficulty:3,
             base:350,perMeter:0},
-        turismo:{label:'Transporte turístico',icon:'📸',desc:'Três paradas em pontos da cidade.',need:'car',difficulty:1,
+        turismo:{label:'Transporte turístico',icon:'📸',desc:'Em um táxi, aperte X. Três paradas em pontos da cidade.',need:'taxi',difficulty:1,
             base:150,perMeter:.6},
         drift:{label:'Desafio de drift',icon:'🌀',desc:'Some 900 pontos de derrapagem em 45 s.',need:'car',difficulty:2,
             base:200,perMeter:0},
@@ -68,6 +68,7 @@ class DriverSideActivities {
         if(d.need==='any')return car?.isPolice?'Saia da viatura policial.':null;
         if(!car)return 'Entre em um veículo.';
         if(car.isPolice)return 'Viaturas policiais não fazem trabalhos civis.';
+        if(d.need==='taxi'&&!(car.isTaxi===true||/T[ÁA]XI/i.test(String(car.name||''))))return 'Requer um táxi: ache um no trânsito ou no ponto de táxi.';
         if(d.need==='motorcycle'&&car.bodyStyle!=='motorcycle')return 'Requer motocicleta.';
         if(d.need==='truck'&&car.bodyStyle!=='truck')return 'Requer van ou caminhonete.';
         if(d.need==='limo'&&car.bodyStyle!=='limo')return 'Requer limusine.';

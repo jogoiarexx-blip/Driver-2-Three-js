@@ -590,3 +590,8 @@ Para declarar uma funcionalidade como **PRONTA**, cumprir todos os pontos aplic�
 - Principais sistemas: js/engine/driver2-game-engine.js; js/world/city-builder.js; js/physics/; js/traffic/; js/entities/; js/gameplay/; js/render/; js/assets/; js/ui/.
 - Workflow QA: .github/workflows/qa.yml; QA visual: .github/workflows/visual-qa.yml; recursos GPU: .github/workflows/gpu-regression.yml.
 - Diagnóstico inicial: inspeção da árvore Git completa, manifests e arquivos de código, conferência de 149 scripts locais contra a árvore (nenhum ausente), leitura de logs dos jobs falhados. **Não houve execução manual completa do jogo em WebGL nesta auditoria.**
+
+## R94 — Locais, interiores e trabalhos (06/12/2026)
+- Antes: placas aéreas e painel "Central" com todos os trabalhos. Depois: fachadas na parede, interiores sob demanda, trabalho por veículo (X) e por local.
+- Testes: 1172 Node verdes; Chromium (SwiftShader): places-r94, economia, atividades, controle, HUD, portas, Tanner, identidade — verdes; corrida policial é instável conhecida (passa na repetição).
+- Pendências: placas de bairro (GREEKTOWN…), galpão simples em outras cidades, iluminação noturna das janelas, hardware real.

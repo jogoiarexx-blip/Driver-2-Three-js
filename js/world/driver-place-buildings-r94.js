@@ -1,0 +1,247 @@
+/**
+ * R94 — fachadas reais para estabelecimentos e imóveis (sem placas em postes).
+ *
+ * Cada local vira uma porta de verdade na parede do prédio à frente da
+ * calçada, com letreiro COLADO na fachada e um visual próprio por tipo
+ * (casa, garagem, restaurante, táxi, oficina, concessionária, hospital,
+ * delegacia, transportadora, clube, loja, luxo; posto = bombas + cobertura).
+ * Se não houver prédio atrás da calçada, constrói-se um pequeno edifício
+ * com colisão em terreno livre. Só geometria/colisão local: nada da malha
+ * viária, de missões ou de saves é alterado.
+ *
+ * Quadro local: origem no centro da base da porta, +x lateral, +z para a rua.
+ */
+class DriverPlaceBuildingsR94 {
+    static cache={geo:new Map(),mat:new Map(),tex:new Map()};
+    static ROOMS=new Set(['casa','garagem','restaurante','taxi','oficina','concessionaria',
+        'loja','hospital','delegacia','transportadora','clube','luxo']);
+    static hasInterior(type){return this.ROOMS.has(type);}
+
+    // ---------------------------------------------------------------- plano
+    /** Pura (testável): acha a parede atrás da calçada ou um terreno livre. */
+    static plan(city,spot){
+        // heading = atan2(dx,dz): direção da calçada para a RUA; o prédio fica no sentido oposto.
+        const nx=Math.sin(spot.heading),nz=Math.cos(spot.heading);
+        const blocked=(x,z,r=.25)=>!!city.isPointBlocked?.(x,z,r,.3);
+        if(blocked(spot.x,spot.z,.4))return null;
+        for(let d=.5;d<=14;d+=.5){
+            const px=spot.x-nx*d,pz=spot.z-nz*d;
+            if(blocked(px,pz,.2)){
+                // Face do prédio: um passo antes do primeiro ponto bloqueado.
+                const f=d-.25;
+                const ok=!city.isWaterAt?.(spot.x,spot.z)&&d<=12;
+                if(!ok)break;
+                return {mode:'wall',nx,nz,face:f,
+                    wall:{x:spot.x-nx*f,z:spot.z-nz*f},
+                    door:{x:spot.x,z:spot.z},out:{x:spot.x+nx*1.6,z:spot.z+nz*1.6},
+                    heading:spot.heading};
+            }
+        }
+        // Terreno livre: pequeno edifício 9x7 atrás da calçada, se tudo livre.
+        const cx=spot.x-nx*5.2,cz=spot.z-nz*5.2;
+        const tx=-nz,tz=nx; // lateral
+        for(const a of [-4.8,0,4.8])for(const b of [-4,0,4]){
+            const px=cx+tx*a+nx*b*-1,pz=cz+tz*a+nz*b*-1;
+            if(blocked(px,pz,.8)||city.isWaterAt?.(px,pz))return null;
+        }
+        return {mode:'kiosk',nx,nz,face:1.7,
+            wall:{x:spot.x-nx*1.7,z:spot.z-nz*1.7},center:{x:cx,z:cz},
+            door:{x:spot.x,z:spot.z},out:{x:spot.x+nx*1.6,z:spot.z+nz*1.6},
+            heading:spot.heading};
+    }
+
+    // ------------------------------------------------------------- recursos
+    static mat(color,opts={}){
+        const key=color+'|'+(opts.basic?1:0)+'|'+(opts.opacity??1);
+        if(!this.cache.mat.has(key)){
+            const o={color};
+            if(opts.opacity!=null&&opts.opacity<1){o.transparent=true;o.opacity=opts.opacity}
+            this.cache.mat.set(key,opts.basic?new THREE.MeshBasicMaterial(o):new THREE.MeshLambertMaterial(o));
+        }
+        return this.cache.mat.get(key);
+    }
+    static geo(w,h,d){
+        const k=w+'x'+h+'x'+d;
+        if(!this.cache.geo.has(k))this.cache.geo.set(k,new THREE.BoxGeometry(w,h,d));
+        return this.cache.geo.get(k);
+    }
+    static signTexture(text,bg,fg='#0f172a',icon=''){
+        const key=text+'|'+bg+'|'+fg+'|'+icon;
+        if(this.cache.tex.has(key))return this.cache.tex.get(key);
+        if(typeof document==='undefined')return null;
+        const c=document.createElement('canvas');c.width=512;c.height=128;
+        const x=c.getContext('2d');
+        x.fillStyle=bg;x.fillRect(0,0,512,128);
+        x.strokeStyle=fg;x.lineWidth=7;x.strokeRect(5,5,502,118);
+        x.fillStyle=fg;x.textBaseline='middle';x.textAlign='center';
+        let size=58;x.font='800 '+size+'px sans-serif';
+        const label=(icon?icon+' ':'')+text;
+        while(x.measureText(label).width>470&&size>24){size-=3;x.font='800 '+size+'px sans-serif'}
+        x.fillText(label,256,68);
+        const t=new THREE.CanvasTexture(c);
+        if(THREE.sRGBEncoding)t.encoding=THREE.sRGBEncoding;
+        this.cache.tex.set(key,t);
+        return t;
+    }
+
+    // --------------------------------------------------------------- build
+    /** Retorna {group,collider?}; o grupo já está na posição/rotação certas. */
+    static build(city,place,plan,style){
+        const g=new THREE.Group();g.name='r94-place-'+place.id;
+        const L=new THREE.Group();g.add(L);
+        const add=(w,h,d,x,y,z,color,o={})=>{
+            const m=new THREE.Mesh(this.geo(w,h,d),this.mat(color,o));
+            m.position.set(x,y,z);L.add(m);return m;
+        };
+        const out={group:g,collider:null,add};
+        if(plan.mode==='kiosk'){
+            // Edifício pequeno com colisão (9x7x4,6), frente voltada para a rua.
+            const m=new THREE.Mesh(this.geo(9,4.6,7),this.mat(style.wall||0x9ca3af));
+            m.position.set(0,2.3,-3.5-plan.face+1.7);L.add(m);
+            add(9.4,.35,7.4,0,4.75,-3.5-plan.face+1.7,style.roof||0x475569);
+            // Caixa de colisão no mundo (eixo alinhado).
+            const cx=plan.center.x,cz=plan.center.z;
+            const alongX=Math.abs(plan.nx)>Math.abs(plan.nz);
+            const hw=alongX?3.5:4.5,hd=alongX?4.5:3.5;
+            out.collider={minX:cx-hw,maxX:cx+hw,minZ:cz-hd,maxZ:cz+hd,r94Place:place.id};
+        }
+        const kit=this.KITS[place.type]||this.KITS.loja;
+        kit.call(this,out,style,place);
+        // Posição: a base da porta fica na face da parede.
+        g.position.set(plan.wall.x,place.y||0,plan.wall.z);
+        g.rotation.y=plan.heading;
+        return out;
+    }
+    /** Letreiro plano colado na fachada. */
+    static sign(out,text,bg,fg,w,h,y,z=.09,icon=''){
+        const tex=this.signTexture(text,bg,fg,icon);
+        const frame=out.add(w+.18,h+.18,.12,0,y,z-.02,0x1f2937);
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+            new THREE.MeshBasicMaterial({map:tex}));
+        m.position.set(0,y,z+.05);out.group.children[0].add(m);
+        return frame;
+    }
+    static door(out,color,w=1.7,h=2.7,glass=false){
+        out.add(w+.5,h+.3,.14,0,(h+.3)/2,.07,0x1e293b);          // batente
+        out.add(w,h,.12,0,h/2,.16,color);                         // folha
+        if(glass)out.add(w*.6,h*.45,.05,0,h*.62,.24,0x7dd3fc,{opacity:.75});
+        out.add(.07,.28,.1,w*.34,h*.45,.27,0xd1d5db);              // maçaneta
+        out.add(w+.7,.2,1.0,0,.1,.55,0x9ca3af);                   // soleira/degrau
+    }
+    static awning(out,colors,w=4.2,y=3.35){
+        const n=colors.length,seg=w/n;
+        for(let i=0;i<n;i++){
+            const m=out.add(seg,.12,1.25,-w/2+seg*(i+.5),y,.7,colors[i]);
+            m.rotation.x=.22;
+        }
+        out.add(w,.22,.06,0,y-.2,1.28,colors[0]);
+    }
+    static windowPane(out,x,y,w,h,lit=true){
+        out.add(w+.2,h+.2,.1,x,y,.06,0x1e293b);
+        out.add(w,h,.08,x,y,.12,lit?0xfde68a:0x7dd3fc,{basic:lit});
+    }
+    static pump(out,x,z){
+        out.add(.9,1.6,.7,x,.8,z,0xdc2626);
+        out.add(.7,.4,.05,x,1.35,z+.37,0x111827);
+        out.add(.15,.6,.15,x+.55,.9,z,0x111827);
+    }
+}
+DriverPlaceBuildingsR94.KITS={
+    casa(out,s,p){
+        const pal=[0x7f1d1d,0x1e3a8a,0x14532d,0x78350f];
+        this.door(out,pal[(p.def?.price||0)%pal.length||0]);
+        out.add(3.4,.18,1.7,0,3.15,.85,0x7f2d1c);                  // telhadinho do alpendre
+        out.add(.2,3.1,.2,-1.55,1.55,1.5,0xe5e7eb);out.add(.2,3.1,.2,1.55,1.55,1.5,0xe5e7eb);
+        this.windowPane(out,-3.0,1.9,1.4,1.3);
+        out.add(1.6,.45,.5,-3.0,.9,.45,0x365314);                  // jardineira
+        this.sign(out,p.def?.save?'LAR':'CASA','#fef3c7','#7c2d12',.9,.42,2.9,.02);
+    },
+    luxo(out,s,p){
+        this.door(out,0x111827,2.6,3.2,true);
+        out.add(.45,4.4,.45,-2.1,2.2,1.2,0xf5f5f4);out.add(.45,4.4,.45,2.1,2.2,1.2,0xf5f5f4);
+        out.add(5.4,.4,1.6,0,4.6,.95,0xca8a04);
+        out.add(2.4,.04,3.5,0,.03,1.9,0x991b1b);                   // tapete vermelho
+        for(const x of [-3.2,3.2])out.add(.3,.3,.3,x,2.6,.2,0xfde68a,{basic:true});
+        this.sign(out,'RESIDENCIAL ROYALE','#111827','#facc15',4.2,.8,5.3,.1);
+    },
+    garagem(out,s,p){
+        out.add(4.6,3.3,.14,0,1.65,.1,0x374151);
+        for(let i=0;i<7;i++)out.add(4.4,.06,.05,0,.4+i*.45,.2,0x9ca3af);
+        out.add(4.8,.3,.16,0,.15,.12,0xfacc15);
+        out.add(1.0,2.2,.14,3.5,1.1,.08,0x4b5563);
+        this.sign(out,'GARAGEM','#facc15','#111827',3.6,.8,4.0);
+    },
+    restaurante(out,s,p){
+        this.door(out,0x7f1d1d,1.6,2.6,true);
+        this.windowPane(out,-3.0,1.6,2.8,1.7,true);
+        this.awning(out,[0xdc2626,0xf5f5f4,0xdc2626,0xf5f5f4,0xdc2626,0xf5f5f4],5.4,3.35);
+        out.add(.9,1.2,.1,2.3,1.5,.16,0x1f2937);                   // quadro de cardápio
+        this.sign(out,'RESTAURANTE','#fff7ed','#9a3412',4.2,.8,4.15,.1,'🍴');
+    },
+    taxi(out,s,p){
+        this.door(out,0x111827,1.8,2.6,true);
+        for(let i=0;i<14;i++)out.add(.45,.4,.08,-2.9+i*.45,3.0+(i%2)*.0,.12,i%2?0x111827:0xfacc15);
+        for(let i=0;i<14;i++)out.add(.45,.4,.08,-2.9+i*.45,3.4,.12,i%2?0xfacc15:0x111827);
+        this.windowPane(out,-3.4,1.5,1.6,1.3,true);
+        this.sign(out,'PONTO DE TÁXI','#facc15','#111827',3.8,.8,4.5,.1);
+        out.add(.9,.35,.3,0,5.1,.22,0xfacc15);                     // lâmpada de táxi
+    },
+    oficina(out,s,p){
+        out.add(4.2,3.4,.14,0,1.7,.1,0x475569);
+        for(let i=0;i<6;i++)out.add(4.0,.07,.05,0,.5+i*.52,.2,0x94a3b8);
+        out.add(1.0,2.2,.14,3.7,1.1,.08,0x1e3a8a);
+        out.add(.9,.9,.9,-3.1,.45,1.6,0x111827);out.add(.9,.9,.9,-3.1,1.35,1.6,0x1f2937); // pilha de pneus
+        out.add(5.4,.28,.06,0,3.7,.12,0xf97316);
+        this.sign(out,'OFICINA MECÂNICA','#f97316','#111827',4.2,.8,4.5,.1,'🔧');
+    },
+    concessionaria(out,s,p){
+        out.add(6.4,3.2,.1,0,1.7,.08,0x38bdf8,{opacity:.55});
+        out.add(6.6,.18,.14,0,3.35,.08,0x0f172a);out.add(6.6,.18,.14,0,.1,.08,0x0f172a);
+        for(const x of [-3.2,-1.1,1.1,3.2])out.add(.1,3.2,.14,x,1.7,.1,0x0f172a);
+        this.door(out,0x0f172a,1.5,2.6,true);
+        out.add(2.2,.5,1.0,-2.3,.35,1.0,0xe5e7eb);out.add(1.8,.55,.95,-2.3,.85,1.0,0x22d3ee); // carro de exposição
+        this.sign(out,'CONCESSIONÁRIA','#0e7490','#ecfeff',4.6,.8,4.35,.1,'🚗');
+    },
+    loja(out,s,p){
+        this.door(out,0x365314,1.6,2.6,true);
+        this.windowPane(out,-3.0,1.6,2.8,1.6,true);
+        out.add(5.6,.12,.14,0,3.2,.14,0xa3e635,{basic:true});
+        this.sign(out,'LOJA 24H','#ecfccb','#365314',3.0,.7,4.0,.1,'🛒');
+    },
+    hospital(out,s,p){
+        this.door(out,0xe5e7eb,3.0,2.8,true);
+        out.add(5.2,.25,1.8,0,3.4,.95,0xf5f5f4);
+        out.add(.3,.3,.3,-2.4,3.7,.4,0xef4444,{basic:true});out.add(.3,.3,.3,2.4,3.7,.4,0x3b82f6,{basic:true});
+        out.add(1.0,.3,.1,0,5.2,.1,0xef4444);out.add(.3,1.0,.1,0,5.2,.1,0xef4444);   // cruz
+        this.sign(out,'HOSPITAL','#f8fafc','#b91c1c',3.4,.8,4.35,.1);
+    },
+    delegacia(out,s,p){
+        this.door(out,0x1e3a8a,2.8,2.8,true);
+        out.add(.45,.45,.45,-2.4,3.7,.3,0x3b82f6,{basic:true});out.add(.45,.45,.45,2.4,3.7,.3,0x3b82f6,{basic:true});
+        for(let i=0;i<3;i++)out.add(5.4-i*.8,.18,1.0,0,.09+i*.18,1.0+i*.0,0x9ca3af);   // degraus
+        out.add(6.0,.35,.1,0,3.3,.12,0x1e3a8a);
+        this.sign(out,'DELEGACIA','#1e3a8a','#f8fafc',3.4,.8,4.35,.1,'🚔');
+    },
+    transportadora(out,s,p){
+        out.add(3.6,3.2,.14,-1.9,1.6,.1,0x64748b);out.add(3.6,3.2,.14,1.9,1.6,.1,0x64748b);
+        for(const x of [-1.9,1.9])for(let i=0;i<6;i++)out.add(3.4,.06,.05,x,.4+i*.5,.2,0x94a3b8);
+        out.add(1.2,1.2,1.2,4.3,.6,1.6,0x92400e);out.add(1.2,1.2,1.2,4.3,1.8,1.6,0x78350f);  // caixas
+        out.add(8.0,.3,.06,0,3.55,.1,0xf59e0b);
+        this.sign(out,'TRANSPORTADORA','#f59e0b','#111827',4.6,.8,4.5,.1,'📦');
+    },
+    clube(out,s,p){
+        this.door(out,0x0f172a,2.4,2.8,true);
+        for(let i=0;i<12;i++)out.add(.5,.5,.08,-2.75+i*.5,3.35+(i%2)*.5,.12,i%2?0xf8fafc:0x111827);
+        out.add(.25,2.2,.25,-3.3,1.1,1.0,0x7f1d1d);out.add(.25,2.2,.25,3.3,1.1,1.0,0x7f1d1d);
+        this.sign(out,'CLUBE DE CORRIDAS','#111827','#f97316',4.8,.8,4.9,.1,'🏁');
+    },
+    posto(out,s,p){
+        // Posto: cobertura sobre duas bombas, sem interior.
+        for(const x of [-3.2,3.2])out.add(.3,4.2,.3,x,2.1,2.6,0x94a3b8);
+        out.add(7.4,.4,3.8,0,4.3,1.9,0xfacc15);
+        out.add(7.4,.18,.12,0,4.0,3.8,0xdc2626);
+        this.pump(out,-1.4,2.6);this.pump(out,1.4,2.6);
+        this.sign(out,'POSTO','#facc15','#111827',3.0,.7,4.7,3.82,'⛽');
+    }
+};
+if(typeof module!=='undefined'&&module.exports)module.exports=DriverPlaceBuildingsR94;

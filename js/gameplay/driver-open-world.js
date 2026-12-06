@@ -22,9 +22,44 @@ class DriverOpenWorld {
         restaurante:{label:'Restaurante',icon:'🍔',color:0xf43f5e,radar:'#fb7185',
             filter:'restaurantes'},
         loja:{label:'Loja de Conveniência',icon:'🛒',color:0xa3e635,radar:'#a3e635',
-            filter:'restaurantes'}
+            filter:'restaurantes'},
+        taxi:{label:'Ponto de Táxi',icon:'🚕',color:0xfacc15,radar:'#fde047',filter:'servicos'},
+        hospital:{label:'Hospital',icon:'🏥',color:0xf8fafc,radar:'#f1f5f9',filter:'servicos'},
+        delegacia:{label:'Delegacia',icon:'🚔',color:0x3b82f6,radar:'#60a5fa',filter:'servicos'},
+        transportadora:{label:'Transportadora',icon:'📦',color:0xf59e0b,radar:'#fbbf24',filter:'servicos'},
+        clube:{label:'Clube de Corridas',icon:'🏁',color:0xf97316,radar:'#fb923c',filter:'servicos'}
     };
-    static BUSINESS_ORDER=['oficina','posto','restaurante','concessionaria','loja'];
+    static BUSINESS_ORDER=['oficina','posto','restaurante','concessionaria','loja',
+        'taxi','hospital','delegacia','transportadora','clube'];
+    /**
+     * R94 — quem oferece cada trabalho. Nada de "central": o painel só mostra
+     * o que o local onde você está oferece. Trabalhos de VEÍCULO começam
+     * dentro do veículo certo, com a tecla X (ou LB+RB no controle).
+     */
+    static JOB_GIVERS={
+        oficina:['guincho'],concessionaria:['recuperacao'],hospital:['ambulancia'],
+        delegacia:['perseguicao'],clube:['corrida','contrarrelogio','drift','fuga'],
+        restaurante:['estacionamento']
+    };
+    static VEHICLE_JOBS={taxi:['taxi','turismo'],motorcycle:['pizza'],truck:['transporte'],limo:['vip']};
+    /** Veículo da empresa estacionado em frente ao local. */
+    static COMPANY_VEHICLES={
+        taxi:{name:'TÁXI DA EMPRESA',color:0xeab308,bodyStyle:'muscle',maxSpeed:48,accel:26,isTaxi:true},
+        restaurante:{name:'MOTO DE ENTREGA',color:0xdc2626,bodyStyle:'motorcycle',maxSpeed:44,accel:30},
+        transportadora:{name:'VAN DA TRANSPORTADORA',color:0xf5f5f4,bodyStyle:'truck',maxSpeed:40,accel:22},
+        hospital:{name:'AMBULÂNCIA',color:0xf8fafc,bodyStyle:'truck',maxSpeed:46,accel:26},
+        oficina:{name:'GUINCHO DA OFICINA',color:0xf97316,bodyStyle:'truck',maxSpeed:40,accel:22}
+    };
+    static isTaxi(v){return !!v&&(v.isTaxi===true||/T[ÁA]XI/i.test(String(v.name||'')));}
+    /** Trabalhos que o veículo atual oferece (tecla X). */
+    static vehicleJobs(car){
+        if(!car||car.isPolice)return [];
+        const out=[];
+        if(DriverOpenWorld.isTaxi(car))out.push(...DriverOpenWorld.VEHICLE_JOBS.taxi);
+        const extra=DriverOpenWorld.VEHICLE_JOBS[car.bodyStyle];
+        if(extra&&car.bodyStyle!=='muscle')out.push(...extra);
+        return out;
+    }
     /** Preços iniciais do documento de design (CP06). */
     static PROPERTIES=[
         {id:'chi-garagem-pequena',city:'chicago',name:'Garagem pequena (Chicago)',kind:'garagem',price:2500,income:0,garageSlots:2,save:false},
@@ -56,7 +91,7 @@ class DriverOpenWorld {
     static get JOBS(){return DriverSideActivities.DEF;}
     static FILTERS={oficinas:'Oficinas',concessionarias:'Concessionárias',postos:'Postos',
         restaurantes:'Restaurantes/lojas',propriedades:'Propriedades',trabalhos:'Trabalhos',
-        secretos:'Colecionáveis (pista a 70 m)'};
+        servicos:'Serviços e contratos',secretos:'Colecionáveis (pista a 70 m)'};
 
     /** Recompensa monetária da campanha (primeira conclusão apenas). */
     static missionReward(type){
@@ -224,32 +259,87 @@ class DriverOpenWorld {
         return {picked,all};
     }
 
+    /**
+     * R94: escolhe locais com fachada real (parede atrás da calçada ou terreno
+     * livre para um pequeno edifício). Mantém a regra de distância mínima.
+     */
+    static resolvePlaces(city,origin,count,minGap=55){
+        const {all}=DriverOpenWorld.resolveSpots(city,origin,count,minGap);
+        const picked=[];
+        const B=typeof DriverPlaceBuildingsR94!=='undefined'?DriverPlaceBuildingsR94:null;
+        for(const c of all){
+            if(picked.length>=count)break;
+            if(!picked.every(p=>Math.hypot(p.spot.x-c.x,p.spot.z-c.z)>=minGap))continue;
+            let plan=null;
+            if(B){try{plan=B.plan(city,c)}catch(_){plan=null}if(!plan)continue;
+                // Portas existentes (lojas, casa) não podem ficar a menos de 14 m.
+                if((city.interiors||[]).some(i=>!i.r94&&i.door&&
+                    Math.hypot(i.door.x-plan.door.x,i.door.z-plan.door.z)<14))continue;}
+            picked.push({spot:c,plan});
+        }
+        return {picked,all};
+    }
     rebuildCity(){
         const g=this.game,city=g.city;
         this.disposeMarkers();
         this.cancelJob('Cidade alterada: trabalho cancelado.');
+        this.pendingJob=null;
+        if(typeof DriverPlaceInteriorsR94!=='undefined')DriverPlaceInteriorsR94.unregisterAll(city);
         this.cityKey=g.currentCityKey;
         this.cityGroup=city.cityGroup||null;
         const props=DriverOpenWorld.PROPERTIES.filter(p=>p.city===this.cityKey);
         const need=DriverOpenWorld.BUSINESS_ORDER.length+props.length;
         const origin=city.garageParking||city.safeHouseZone||{x:0,z:0};
-        const {picked,all}=DriverOpenWorld.resolveSpots(city,origin,need,55);
+        const {picked,all}=DriverOpenWorld.resolvePlaces(city,origin,need,55);
         this.spots=all.filter((_,i)=>i%3===0).slice(0,220); // destinos de trabalho
         let i=0;
+        const take=()=>picked[i++];
         for(const type of DriverOpenWorld.BUSINESS_ORDER){
-            const s=picked[i++];if(!s)break;
+            const s=take();if(!s)break;
             this.places.push(this.makePlace({id:this.cityKey+'-'+type,kind:'business',
-                type,name:DriverOpenWorld.BUSINESS[type].label},s));
+                type,name:DriverOpenWorld.BUSINESS[type].label},s.spot,s.plan));
         }
         for(const def of props){
-            const s=picked[i++];if(!s)break;
+            const s=take();if(!s)break;
             this.places.push(this.makePlace({id:def.id,kind:'property',type:def.kind,
-                name:def.name,def},s));
+                name:def.name,def},s.spot,s.plan));
         }
         this.resolvedCount=this.places.length;
         this.expectedCount=need;
+        // Interiores sob demanda + veículos da empresa estacionados em frente.
+        let idx=0;
+        for(const pl of this.places){
+            if(typeof DriverPlaceInteriorsR94!=='undefined'&&
+                typeof DriverPlaceBuildingsR94!=='undefined'&&
+                DriverPlaceBuildingsR94.hasInterior(pl.type))
+                DriverPlaceInteriorsR94.register(city,pl,idx++);
+        }
+        this.spawnCompanyVehicles();
         this.buildCollectibles(all);
         this.waypoint=null;this.route=null;
+    }
+    spawnCompanyVehicles(){
+        const g=this.game;
+        if(typeof DriverVehicle==='undefined'||!g.scene||!Array.isArray(g.vehicles))return;
+        g.vehicles=g.vehicles.filter(v=>{
+            if(!v._companyPlace)return true;
+            v.root?.parent?.remove(v.root);return false;
+        });
+        for(const pl of this.places){
+            if(pl.kind!=='business')continue;
+            const def=DriverOpenWorld.COMPANY_VEHICLES[pl.type];if(!def)continue;
+            const lane=pl.lane;
+            if(!DriverOpenWorld.spotOk(g.city,lane.x,lane.z))continue;
+            try{
+                const v=new DriverVehicle(g.scene,{name:def.name,color:def.color,
+                    bodyStyle:def.bodyStyle,x:lane.x,z:lane.z,
+                    heading:(pl.heading||0)+Math.PI/2,maxSpeed:def.maxSpeed,accel:def.accel});
+                v.isTaxi=!!def.isTaxi;v._companyPlace=pl.id;
+                v.missionParked=true; // fica estacionado até o jogador levar
+                g.vehicles.push(v);
+            }catch(_){}
+        }
+        g.freeVehicleAssets?.decorateFleet?.();
     }
     // ------------------------------------------------------------------
     // CP07 #13 — Colecionáveis: 6 fitas escondidas por cidade, longe dos
@@ -347,57 +437,66 @@ class DriverOpenWorld {
         try{path=DriverPursuitNavigation.plan(this.game.city,pos,{x:t.x,z:t.z});}catch(_){}
         this.route={key,path,direct:!path};
     }
-    makePlace(info,spot){
+    makePlace(info,spot,plan){
         const city=this.game.city;
         const y=city.getGroundHeightAt?.(spot.x,spot.z,null,false)||0;
         const place={...info,x:spot.x,z:spot.z,y,lane:{x:spot.lx,z:spot.lz},
             heading:spot.heading};
+        if(plan){place.plan=plan;place.door={...plan.door};place.out={...plan.out};}
+        else{place.door={x:spot.x,z:spot.z};place.out={x:spot.x,z:spot.z};}
         if(typeof THREE!=='undefined'&&this.game.scene)
             place.marker=this.buildMarker(place);
         return place;
     }
-    static texCache=new Map();
-    signTexture(text,bg){
-        const key=text+'|'+bg;
-        if(DriverOpenWorld.texCache.has(key))return DriverOpenWorld.texCache.get(key);
-        const c=document.createElement('canvas');c.width=256;c.height=64;
-        const x=c.getContext('2d');
-        x.fillStyle=bg;x.fillRect(0,0,256,64);
-        x.strokeStyle='#0f172a';x.lineWidth=6;x.strokeRect(3,3,250,58);
-        x.fillStyle='#0f172a';x.font='bold 26px sans-serif';x.textAlign='center';
-        x.textBaseline='middle';x.fillText(text.slice(0,18),128,33);
-        const t=new THREE.CanvasTexture(c);
-        DriverOpenWorld.texCache.set(key,t);
-        return t;
-    }
     buildMarker(place){
+        // R94: fachada real colada na parede (sem poste nem placa flutuante).
         const isProp=place.kind==='property';
         const owned=isProp&&this.economy.owns(place.id);
         const color=isProp?(owned?0x34d399:0xe2e8f0):DriverOpenWorld.BUSINESS[place.type].color;
-        const hex='#'+color.toString(16).padStart(6,'0');
         const group=new THREE.Group();
         group.name='driver-open-world-'+place.id;
-        const pole=new THREE.Mesh(DriverOpenWorld.poleGeo||(DriverOpenWorld.poleGeo=
-            new THREE.CylinderGeometry(.14,.14,5,6)),
-            new THREE.MeshLambertMaterial({color:0x334155}));
-        pole.position.y=2.5;group.add(pole);
-        const label=isProp?(owned?'SUA: ':'À VENDA ')+'$'+place.def.price:
-            DriverOpenWorld.BUSINESS[place.type].label.toUpperCase();
-        const sign=new THREE.Sprite(new THREE.SpriteMaterial({
-            map:this.signTexture(label,hex),depthWrite:false}));
-        sign.scale.set(7,1.75,1);sign.position.y=5.6;group.add(sign);
+        const B=typeof DriverPlaceBuildingsR94!=='undefined'?DriverPlaceBuildingsR94:null;
+        if(B&&place.plan){
+            const built=B.build(this.game.city,place,place.plan,{});
+            if(built.collider&&!place.collider){
+                place.collider=built.collider;
+                this.game.city.buildingBoxes.push(built.collider);
+                if(this.game.city._spatialCollisions)this.game.city._spatialCollisions.boxes=null;
+            }
+            if(isProp){
+                // Plaqueta pequena ao lado da porta (não mostra preço).
+                const L=built.group.children[0];
+                const tex=B.signTexture(owned?'SUA':'À VENDA',owned?'#065f46':'#f8fafc',
+                    owned?'#d1fae5':'#991b1b');
+                const plq=new THREE.Mesh(new THREE.PlaneGeometry(.95,.34),
+                    new THREE.MeshBasicMaterial({map:tex}));
+                plq.position.set(1.9,1.7,.2);L.add(plq);
+            }
+            group.add(built.group);group.userData.facade=built.group;
+        }
         const ring=new THREE.Mesh(DriverOpenWorld.ringGeo||(DriverOpenWorld.ringGeo=
-            new THREE.RingGeometry(1.6,2.1,24)),
-            new THREE.MeshBasicMaterial({color,transparent:true,opacity:.75,
+            new THREE.RingGeometry(.9,1.25,24)),
+            new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,
                 side:THREE.DoubleSide,depthWrite:false}));
-        ring.rotation.x=-Math.PI/2;ring.position.y=.08;group.add(ring);
+        ring.rotation.x=-Math.PI/2;ring.position.set(place.out.x-place.x,.08,place.out.z-place.z);
+        group.add(ring);group.userData.ring=ring;
         group.position.set(place.x,place.y,place.z);
+        // A fachada usa coordenadas de mundo: compensar a posição do grupo.
+        if(group.userData.facade){
+            group.userData.facade.position.x-=place.x;
+            group.userData.facade.position.z-=place.z;
+            group.userData.facade.position.y-=place.y;
+        }
         group.userData.cc0SharedAsset=false;
         this.game.scene.add(group);
         return group;
     }
     disposeMarkers(){
         for(const p of this.places){
+            if(p.collider&&Array.isArray(this.game.city?.buildingBoxes)){
+                this.game.city.buildingBoxes=this.game.city.buildingBoxes.filter(b=>b!==p.collider);
+                if(this.game.city._spatialCollisions)this.game.city._spatialCollisions.boxes=null;
+            }
             if(!p.marker)continue;
             this.game.scene?.remove(p.marker);
             p.marker.traverse(o=>{
@@ -410,7 +509,7 @@ class DriverOpenWorld {
     refreshMarker(place){
         if(!place?.marker)return;
         this.game.scene.remove(place.marker);
-        place.marker.traverse(o=>o.material?.dispose?.());
+        // Geometrias/materiais da fachada são compartilhados (cache): não descartar.
         place.marker=this.buildMarker(place);
     }
 
@@ -437,21 +536,33 @@ class DriverOpenWorld {
         const pos=this.playerPos();
         const driving=g.mode==='driving';
         const slow=!driving||Math.abs(g.playerCar?.speed||0)<4;
-        let near=null,best=1e9;
-        if(!g.interiorPlace)for(const p of this.places){
+        let near=null,best=1e9,door=null,doorBest=1e9;
+        const inside=g.interiorPlace?.r94?g.interiorPlace:null;
+        if(inside){
+            // Dentro do local: o atendimento só vale perto do balcão.
+            const pl=this.places.find(p=>p.id===inside.placeId);
+            if(pl&&typeof DriverPlaceInteriorsR94!=='undefined'&&
+                DriverPlaceInteriorsR94.nearCounter(inside,pos))near=pl;
+        }else if(!g.interiorPlace)for(const p of this.places){
+            const hasRoom=typeof DriverPlaceBuildingsR94!=='undefined'&&
+                DriverPlaceBuildingsR94.hasInterior(p.type);
             const d=Math.hypot(p.x-pos.x,p.z-pos.z);
             const lane=Math.hypot(p.lane.x-pos.x,p.lane.z-pos.z);
             const r=Math.min(d,driving?lane:d);
-            if(r<(driving?9:5.5)&&r<best){best=r;near=p;}
+            if(hasRoom){
+                // Locais com porta: aproxime-se a pé e use E para entrar.
+                if(d<(driving?12:5.5)&&d<doorBest){doorBest=d;door=p;}
+            }else if(r<(driving?9:5.5)&&r<best){best=r;near=p;}
         }
         this.nearPlace=slow?near:null;
+        this.doorPlace=slow?door:null;
         this.refreshPrompt();
         if(this.toastClock>0){
             this.toastClock-=dt;
             if(this.toastClock<=0)this.el.toast?.classList.add('hidden');
         }
         for(const p of this.places)if(p.marker){
-            const ring=p.marker.children[2];
+            const ring=p.marker.userData?.ring;
             if(ring)ring.rotation.z+=dt*.8;
         }
         if(this._hudClock===undefined||(this._hudClock-=dt)<=0){
@@ -644,8 +755,16 @@ class DriverOpenWorld {
     repairCost(car){
         return Math.max(25,Math.round((car?.damage||0)*6*this.discount()));
     }
+    /** Carro atendido: o que você dirige ou o seu carro estacionado a até 30 m do local. */
+    serviceCar(){
+        const g=this.game;
+        if(g.mode==='driving')return g.playerCar||null;
+        const car=g.playerCar,p=this.nearPlace||this.panelPlace;
+        if(!car||!p||!g.interiorPlace?.r94)return null;
+        return Math.hypot(car.x-p.lane.x,car.z-p.lane.z)<=30?car:null;
+    }
     service(action,arg){
-        const g=this.game,car=g.mode==='driving'?g.playerCar:null;
+        const g=this.game,car=this.serviceCar();
         const e=this.economy;
         const needCar=()=>car?null:{ok:false,error:'Traga um veículo até a vaga.'};
         let r;
@@ -898,16 +1017,23 @@ class DriverOpenWorld {
     }
     refreshPrompt(){
         if(!this.el)return;
-        const p=this.nearPlace;
-        const show=!!p&&!this.panel&&this.hudVisible();
-        this.el.prompt.classList.toggle('ow-hidden',!show);
-        if(show){
-            const label=p.kind==='property'?
-                (this.economy.owns(p.id)?'Gerenciar '+p.name:'Ver imóvel: '+p.name+' • $'+p.def.price):
-                DriverOpenWorld.BUSINESS[p.type].icon+' '+p.name;
-            const t='[K] '+label;
-            if(this.el.prompt.textContent!==t)this.el.prompt.textContent=t;
+        const g=this.game,p=this.nearPlace,d=this.doorPlace;
+        let t='';
+        if(!this.panel&&this.hudVisible()){
+            const inside=g.interiorPlace?.r94?g.interiorPlace:null;
+            if(p&&inside)t='[E] '+inside.counter.label+' • '+p.name;
+            else if(p)t='[K] '+DriverOpenWorld.BUSINESS[p.type]?.icon+' '+p.name;
+            else if(d){
+                const price=d.kind==='property'&&!this.economy.owns(d.id)?' • À VENDA $'+d.def.price:'';
+                t=g.mode==='driving'?'Estacione e desça (E) para entrar: '+d.name:
+                    '[E] Entrar: '+d.name+price;
+            }else if(g.mode==='driving'&&!this.job&&g.missionType==='freeroam'){
+                const list=DriverOpenWorld.vehicleJobs(g.playerCar);
+                if(list.length)t='[X] Trabalho: '+list.map(k=>DriverOpenWorld.JOBS[k].label).join(' / ');
+            }
         }
+        this.el.prompt.classList.toggle('ow-hidden',!t);
+        if(t&&this.el.prompt.textContent!==t)this.el.prompt.textContent=t;
     }
     toast(text){
         if(!this.el)return;
@@ -926,18 +1052,30 @@ class DriverOpenWorld {
         if(e.code==='Escape'&&this.panel){
             e.preventDefault();e.stopImmediatePropagation();this.closePanel();return;
         }
-        if(e.code!=='KeyK'||e.repeat)return;
+        if(e.repeat||(e.code!=='KeyK'&&e.code!=='KeyX'))return;
         const g=this.game;
         if(g.loadingActive||(g.isPaused&&!this.panel))return;
         e.preventDefault();
-        if(this.panel)this.closePanel();else this.openPanel(this.nearPlace);
+        if(this.panel){this.closePanel();return;}
+        if(e.code==='KeyX'){this.openJobMenu();return;}
+        if(this.nearPlace)this.openPanel(this.nearPlace);
+        else if(this.doorPlace)this.toast('Entre pela porta (E): '+this.doorPlace.name);
+        else this.openPanel(null,'progress'); // resumo de saldo/progresso (sem trabalhos)
     }
-    openPanel(place){
+    /** Menu dos trabalhos do veículo atual (tecla X). */
+    openJobMenu(){
+        const g=this.game;
+        if(g.mode!=='driving'||!g.playerCar){this.toast('Entre em um veículo de trabalho (táxi, moto de entrega, van ou limusine) e aperte X.');return;}
+        if(!this.job&&!DriverOpenWorld.vehicleJobs(g.playerCar).length){
+            this.toast('Este veículo não oferece trabalho. Procure um táxi, moto de entrega, van ou limusine.');return;}
+        this.openPanel(null,'vjobs');
+    }
+    openPanel(place,tab){
         if(typeof document==='undefined')return;
         const g=this.game;
         if(this.panel)this.closePanel();
         this.panelPlace=place||null;
-        this.tab=place?'place':'jobs';
+        this.tab=tab||(place?'place':'progress');
         for(const k of Object.keys(g.input||{}))g.input[k]=false;
         this._wasPaused=g.isPaused;
         g.isPaused=true;
@@ -969,23 +1107,26 @@ class DriverOpenWorld {
         const btn=(a,arg,label,dis=false,alt=false)=>
             `<button data-a="${a}" data-arg="${arg??''}"${dis?' disabled':''}${alt?' class="alt"':''}>${label}</button>`;
         const row=(l,r)=>`<div class="row"><div>${l}</div><div>${r}</div></div>`;
-        const car=g.mode==='driving'?g.playerCar:null;
+        const car=this.serviceCar();
         let body='';
-        const tabs=[['place',p?p.name:null],['jobs','Trabalhos'],['progress','Progresso'],['map','Mapa']]
+        if(this.tab==='jobs')this.tab='vjobs';       // legado
+        if(this.tab==='map')this.tab='progress';     // o mapa agora é a tecla Tab
+        const tabs=this.tab==='vjobs'?'':[['place',p?p.name:null],['progress','Resumo']]
             .filter(t=>t[1]).map(([k,l])=>btn('tab',k,l,false,this.tab!==k)).join('');
-        if(this.tab==='place'&&p){
+        if(this.tab==='vjobs'){
+            const list=DriverOpenWorld.vehicleJobs(car);
+            body='<small>Trabalho deste veículo: começa aqui, sem ir a nenhum balcão. Só no passeio livre.</small>';
+            if(this.job)body+=row('Em andamento: '+DriverOpenWorld.JOBS[this.job.type].label,
+                btn('cancelJob','','Cancelar atividade',false,true));
+            for(const k of list){const j=DriverSideActivities.DEF[k];
+                const lock=this.lockReason('jobs',k),done=e.state.stats['done_'+k]||0;
+                body+=row(`${j.icon} <b>${j.label}</b> <small style="color:#fbbf24">${'★'.repeat(j.difficulty||1)}</small><br><small>${j.desc}${lock?' • '+lock:''}${done?' • concluída '+done+'×':''}</small>`,
+                    btn('job',k,this.job?'Em andamento':'Iniciar',!!lock||!!this.job||g.missionActive));
+            }
+            if(!list.length&&!this.job)body+='<small>Este veículo não oferece trabalho.</small>';
+        }else if(this.tab==='place'&&p){
             if(p.kind==='business')body=this.renderBusiness(p,car,btn,row,F);
             else body=this.renderProperty(p,btn,row,F);
-        }else if(this.tab==='jobs'){
-            body='<small>Disponível no passeio livre. Cancelada sem multa se uma missão principal começar. ★ = dificuldade.</small>';
-            for(const k of DriverSideActivities.ORDER){const j=DriverSideActivities.DEF[k];
-                const req=this.lockReason('jobs',k)||this.jobRequirement(k);
-                const done=e.state.stats['done_'+k]||0;
-                body+=row(`${j.icon} <b>${j.label}</b> <small style="color:#fbbf24">${'★'.repeat(j.difficulty||1)}</small><br><small>${j.desc}${req?' • '+req:''}${done?' • concluída '+done+'×':''}</small>`,
-                    btn('job',k,this.job?'Em andamento':'Iniciar',!!req||!!this.job||g.missionActive));
-            }
-            if(this.job)body+=row('Trabalho atual: '+DriverOpenWorld.JOBS[this.job.type].label,
-                '<button data-a="close">Continuar</button>');
         }else if(this.tab==='progress'){
             const s=e.state,cat=DriverOpenWorld.propertyCatalog();
             const owned=Object.keys(s.properties).map(id=>cat[id]?.name||id);
@@ -1005,21 +1146,10 @@ class DriverOpenWorld {
                 (s.transactions.slice(-10).reverse().map(t=>row('<small>'+t.reason+'</small>',
                     '<b style="color:'+(t.amount>=0?'#4ade80':'#fb7185')+'">'+(t.amount>=0?'+':'')+F(t.amount)+'</b>')).join('')||
                     '<small>Nenhuma transação ainda.</small>');
-        }else if(this.tab==='map'){
-            body='<small>Filtros dos ícones no radar (G amplia o radar).</small>'+
-                Object.entries(DriverOpenWorld.FILTERS).map(([k,l])=>
-                    row(l,btn('filter',k,this.filters[k]?'Visível':'Oculto',false,!this.filters[k]))).join('')+
-                '<h3 style="font-size:14px;margin-top:10px">Locais nesta cidade</h3>'+
-                this.places.map((pl,i)=>row((pl.kind==='property'?'🏠 ':DriverOpenWorld.BUSINESS[pl.type].icon+' ')+pl.name,
-                    '<small>'+Math.round(Math.hypot(pl.x-this.playerPos().x,pl.z-this.playerPos().z))+' m</small> '+
-                    btn('waypoint',i,'📍 Marcar'))).join('')+
-                (this.waypoint?row('Destino: '+this.waypoint.label,btn('waypoint','','Limpar',false,true)):'')+
-                row('Colecionáveis nesta cidade',((this.collectibles||[]).filter(c=>c.taken).length)+' / '+
-                    (this.collectibles||[]).length);
         }
-        d.innerHTML=`<div class="box" role="dialog" aria-label="Painel"><h3>${p&&this.tab==='place'?p.name:'Central de Tanner'}</h3>
+        d.innerHTML=`<div class="box" role="dialog" aria-label="Painel"><h3>${this.tab==='vjobs'?'Trabalho: '+(car?.name||'veículo'):p&&this.tab==='place'?p.name:'Resumo de Tanner'}</h3>
 <div style="display:flex;justify-content:space-between"><small>Saldo: <b style="color:#4ade80">${F(e.balance)}</b></small>
-<small>K / Esc fecha</small></div><div class="tabs">${tabs}</div><div class="msg"></div>${body}
+<small>Esc fecha</small></div><div class="tabs">${tabs}</div><div class="msg"></div>${body}
 <div style="text-align:right;margin-top:10px">${btn('close','','Fechar',false,true)}</div></div>`;
     }
     renderBusiness(p,car,btn,row,F){
@@ -1060,15 +1190,26 @@ class DriverOpenWorld {
             b+=row('Lavagem e calibragem',btn('wash','','$15',!car));
             b+=row('Consumo de combustível <small>(desligado = experiência clássica)</small>',
                 btn('fuelToggle','',s.settings.fuelEnabled?'Ligado':'Desligado',false,!s.settings.fuelEnabled));
-        }else{
+        }else if(p.type==='restaurante'||p.type==='loja'){
             b+=row('Café',btn('food','cafe','$6'));
             b+=row('Lanche',btn('food','lanche','$12'));
             b+=row('Refeição completa',btn('food','refeicao','$28'));
             b+='<small>Comida dá fôlego extra de corrida a pé (+15% por 60–120 s).</small>';
-            const job=p.type==='restaurante'?'pizza':'transporte';
-            b+=row('Contrato: '+DriverOpenWorld.JOBS[job].label,
-                btn('job',job,'Aceitar',!!this.jobRequirement(job)||!!this.job));
-            if(this.jobRequirement(job))b+='<small>'+this.jobRequirement(job)+'</small>';
+            if(p.type==='restaurante')
+                b+='<small>Entregas: pegue a moto de entrega estacionada aqui e aperte X.</small>';
+        }else if(p.type==='taxi'){
+            b+='<small>Ponto de táxi: pegue o táxi da empresa na frente (ou qualquer táxi da cidade), entre e aperte X.</small>';
+        }else if(p.type==='transportadora'){
+            b+='<small>Pegue a van estacionada na frente, entre e aperte X para escolher um frete.</small>';
+        }
+        const jobs=DriverOpenWorld.JOB_GIVERS[p.type]||[];
+        if(jobs.length){
+            b+='<h3 style="font-size:14px;margin-top:10px">Serviços oferecidos aqui</h3>';
+            for(const k of jobs){
+                const j=DriverSideActivities.DEF[k],lock=this.lockReason('jobs',k),req=this.jobRequirement(k);
+                b+=row(`${j.icon} <b>${j.label}</b><br><small>${j.desc}${lock?' • '+lock:req?' • '+req:''}</small>`,
+                    btn('job',k,this.job?'Em andamento':'Aceitar',!!lock||!!req||!!this.job));
+            }
         }
         return b;
     }

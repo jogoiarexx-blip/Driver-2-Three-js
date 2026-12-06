@@ -2309,6 +2309,10 @@
                 if(this.preset?.id==='chicago' &&
                     typeof DriverChicagoPS1ReferenceBridge!=='undefined' &&
                     DriverChicagoPS1ReferenceBridge.railBlocked(x,z,radius,y))return true;
+                if(typeof DriverPlaceInteriorsR94!=='undefined'){
+                    const r94=DriverPlaceInteriorsR94.blocked(this,x,z,radius);
+                    if(r94!==null)return r94;
+                }
                 if (this.interiorArea(x,z,radius)){
                     if(typeof DriverChicagoModularInteriorsR82!=='undefined'&&
                        DriverChicagoModularInteriorsR82.managesPoint(this,x,z))

@@ -1,4 +1,4 @@
-name: R88-R93 - Mundo aberto, cidades, controles e desempenho
+name: R88-R94 - Mundo aberto, cidades, controles e interiores
 on:
   workflow_dispatch:
   pull_request:
@@ -30,6 +30,9 @@ on:
       - 'tests/*r92*.cjs'
       - 'js/entities/tanner-controller.js'
       - 'tests/*r93*.cjs'
+      - 'tests/places-r94*.cjs'
+      - 'js/gameplay/driver-place-interiors-r94.js'
+      - 'js/world/driver-place-buildings-r94.js'
       - '.github/workflows/open-world-r88.yml'
   push:
     branches: [main]
@@ -61,6 +64,9 @@ on:
       - 'tests/*r92*.cjs'
       - 'js/entities/tanner-controller.js'
       - 'tests/*r93*.cjs'
+      - 'tests/places-r94*.cjs'
+      - 'js/gameplay/driver-place-interiors-r94.js'
+      - 'js/world/driver-place-buildings-r94.js'
       - '.github/workflows/open-world-r88.yml'
 permissions:
   contents: read
@@ -132,6 +138,11 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/tanner-foot-r93-browser.cjs
+      - name: R94 places, doors, interiors and vehicle jobs in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/places-r94-browser.cjs
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

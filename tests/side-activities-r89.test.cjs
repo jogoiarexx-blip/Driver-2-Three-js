@@ -31,12 +31,16 @@ test('14 atividades registradas, cada uma com condição, objetivo, dificuldade 
         assert(d&&d.label&&d.desc&&d.icon,k);
         assert(d.difficulty>=1&&d.difficulty<=3,k);
         assert(SA.pay(k,200,10)>0,k);
-        assert(['car','any','motorcycle','truck','limo'].includes(d.need),k);
+        assert(['car','taxi','any','motorcycle','truck','limo'].includes(d.need),k);
     }
 });
 test('requisitos de veículo por atividade',()=>{
     const w=world();
+    assert.match(SA.requirement(w.game,'taxi'),/táxi/,'R94: táxi exige um táxi');
+    w.game.playerCar.isTaxi=true;
     assert.equal(SA.requirement(w.game,'taxi'),null);
+    assert.equal(SA.requirement(w.game,'turismo'),null);
+    w.game.playerCar.isTaxi=false;
     assert.match(SA.requirement(w.game,'pizza'),/moto/);
     assert.match(SA.requirement(w.game,'guincho'),/van|caminhonete/);
     assert.match(SA.requirement(w.game,'vip'),/limusine/);

@@ -4,6 +4,11 @@ Recriação experimental de Driver 2 para navegador, baseada em Three.js. O proj
 
 > **Checklist permanente do desenvolvimento:** [AUDITORIA-MESTRA-DRIVER2.md](AUDITORIA-MESTRA-DRIVER2.md). Contém avaliação de Chicago, gameplay, física, GLBs, performance, arquitetura, QA e prioridades P0–P3. **Consultar e atualizar em toda revisão**, com testes antes/depois, evidências, pendências e deploy. A auditoria inicial registrou 920/940 (20 falhas) na R58. A R59 recuperou a suíte de lógica: **942/942 testes verdes em Node 22 e 24** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600150)), com smoke Chromium das quatro cidades **aprovado** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600145)). A homologação Chromium, saves, partida integral e mobile segue separada; Pages publicado não equivale a jogo certificado.
 
+## R94 — Locais reais com porta e interior, trabalhos físicos (06/12/2026)
+
+Placas flutuantes removidas; cada negócio/imóvel tem fachada própria colada na parede, porta e interior diferente (carregado só ao entrar). Sem "central": trabalhos de veículo começam dentro do veículo certo com a tecla `X` (táxi em qualquer táxi; moto de entrega; van; limusine) e os demais em locais próprios (hospital, delegacia, clube de corridas, oficina…). 1172 testes Node + teste Chromium `tests/places-r94-browser.cjs`. Sem medição em hardware real.
+Detalhes: `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.
+
 ## R92 — Controles, portas de todos os veículos, fachadas, HUD e validação de Chicago (06/12/2026)
 
 Controles Xbox/PlayStation/genéricos (stick analógico, gatilhos, botões, vibração); portas articuladas, balanço e som ao entrar/sair de qualquer veículo; fachadas com janelas no lugar de prédios-caixa (incl. Sears Tower); HUD com bússola de objetivo, dicas e alertas; e um relatório

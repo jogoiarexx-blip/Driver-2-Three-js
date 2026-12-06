@@ -96,6 +96,10 @@ class DriverGamepad {
                 this.key('keydown',code);this.key('keyup',code);
             }
         }
+        // R94: LB+RB juntos = X (iniciar trabalho do veículo atual).
+        const chord=!!(this.prev[4]&&this.prev[5]);
+        if(chord&&!this._chord){this.key('keydown','KeyX');this.key('keyup','KeyX');}
+        this._chord=chord;
         if((this.prev[1])&&(g.worldMap?.open||g.openWorld?.panel)&&!this._bClosed){
             this._bClosed=true;this.key('keydown','Escape');
         }else if(!this.prev[1])this._bClosed=false;

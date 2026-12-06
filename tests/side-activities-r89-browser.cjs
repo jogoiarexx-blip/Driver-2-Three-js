@@ -26,6 +26,7 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
     await page.route('**/GLTFLoader.js',r=>r.fulfill({contentType:'text/javascript',
         body:fs.readFileSync(path.join(threeDir,'examples/js/loaders/GLTFLoader.js'))}));
  }
+ if(process.env.THREE_LOCAL){await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js|cdn\.jsdelivr\.net\/npm\/three@0\.128\.0\/examples\/js\/loaders\/GLTFLoader\.js/,r=>r.fulfill({path:/GLTF/.test(r.request().url())?process.env.THREE_LOCAL+'/examples/js/loaders/GLTFLoader.js':process.env.THREE_LOCAL+'/build/three.min.js',contentType:'application/javascript'}));}
  await page.route(/fonts\.googleapis|fonts\.gstatic|cdn\.tailwindcss/,r=>r.abort());
  await page.addInitScript(()=>{
     localStorage.setItem('driver2-menu-preferences-v1',JSON.stringify({

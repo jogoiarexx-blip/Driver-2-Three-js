@@ -56,3 +56,18 @@ Estender a grade de rotas/tráfego para os 32 setores restantes e tratar `04_01`
 - **Controle analógico a pé:** stick gira proporcionalmente; gatilho define andar/correr.
 - Teste: `tests/tanner-foot-r93-browser.cjs`.
 - **Pendente do CP10:** pular/escalar, mira e armas a pé, roubar carro parado na rua com animação própria, interação com pedestres.
+
+## R94 — Locais reais, interiores e trabalhos físicos
+
+Pedido: remover placas que não fazem sentido, imóveis diferentes entre si com porta e interior, e acabar com a "central" de trabalhos.
+
+- **Sem placas soltas.** Postes/sprites ("À VENDA $5000", "OFICINA MECÂNICA"…) foram removidos. Cada local recebe uma **fachada colada na parede** (`js/world/driver-place-buildings-r94.js`): porta, vitrine, toldo e letreiro rente à parede; se não há parede, um pequeno quiosque. Posto = cobertura + bombas. Imóveis à venda têm só uma plaqueta pequena ao lado da porta.
+- **Locais com identidade própria:** casa, apartamento de luxo, garagem, restaurante, ponto de táxi, oficina, concessionária, loja, hospital, delegacia, transportadora, clube de corridas e posto — cada um com fachada e layout interior próprios.
+- **Interiores sob demanda** (`js/gameplay/driver-place-interiors-r94.js`): a pé, perto da porta, `E` entra; só um interior fica carregado; ao sair é descartado (geometria, material, colisores). Atendimento (K/E) só no balcão, dentro do local. Parede e móveis são sólidos; a saída é a porta verde.
+- **Sem central.** O painel "Trabalhos" e o mapa dentro do painel foram removidos (o mapa é a tecla Tab). `K` fora de um balcão abre só o resumo (saldo/progresso).
+- **Trabalho por veículo (`X`, ou LB+RB no controle):** entre em qualquer **táxi** (do trânsito ou o táxi da empresa no ponto) → táxi / turismo; **moto de entrega** → pizza; **van/caminhonete** → transporte; **limusine** → motorista particular.
+- **Trabalho por local:** hospital → ambulância; delegacia → perseguição; clube de corridas → corrida, contrarrelógio, drift, fuga; oficina → guincho; concessionária → recuperação; restaurante → estacionamento (manobrista).
+- Veículos da empresa estacionam em frente (táxi, moto, van, ambulância, guincho). Reparos/melhorias na oficina valem para o seu carro estacionado a até 30 m.
+- Portas novas respeitam as portas já existentes (≥ 14 m).
+
+**Limites conhecidos:** interiores usam geometria agrupada simples (sem texturas); placas de bairro (GREEKTOWN etc.) ainda não foram revisadas; sem teste em hardware real nem com controle físico.
