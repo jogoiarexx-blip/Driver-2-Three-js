@@ -129,11 +129,26 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
         const four=cops.filter(c=>c._dispatchEngaged).length;
         // Teletransporte: nenhum salto > 40 m em 3 s.
         const jumps=cops.map((c,i)=>Math.hypot(c.x-before[i].x,c.z-before[i].z));
+        // The HUD uses simulation time, which advances slowly under SwiftShader.
+        const waitForSimulation = async (ready, description) => {
+            const deadline = performance.now() + 10000;
+            while (!ready()) {
+                if (performance.now() >= deadline) throw new Error(description);
+                await new Promise(requestAnimationFrame);
+            }
+        };
+        await waitForSimulation(
+            () => document.getElementById('ow-wanted')?.textContent === '\u2605\u2605\u2605\u2605\u2606',
+            'Wanted HUD did not update to four stars'
+        );
         const radio={...g.policeRadio};
         const stars=document.getElementById('ow-wanted')?.textContent;
         const state=document.getElementById('ow-wanted-state')?.textContent;
         g.felony=0;
-        await new Promise(r=>setTimeout(r,500));
+        await waitForSimulation(
+            () => cops.every(c=>!c._dispatchEngaged),
+            'Police dispatch did not clear at zero wanted level'
+        );
         const cleared=cops.every(c=>!c._dispatchEngaged);
         return {cops:cops.length,two,four,maxJump:Math.round(Math.max(...jumps)),radio,stars,state,cleared};
     });
