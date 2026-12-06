@@ -108,6 +108,42 @@ class DriverBuildingFacadeR92 {
             }
         }
         mesh.add(parts);
+        this.mergeByMaterial(parts);   // R97: ~5 draw calls → 2 por prédio
+    }
+    /** Funde as Mesh filhas de `root` por material (transformações assadas). */
+    static mergeByMaterial(root){
+        if(typeof THREE==='undefined'||!root?.traverse)return 0;
+        root.updateMatrixWorld(true);
+        const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const buckets=new Map(),list=[];let removed=0;
+        root.traverse(o=>{if(o!==root&&o.isMesh&&o.geometry?.attributes?.position&&!Array.isArray(o.material))list.push(o);});
+        if(list.length<2)return 0;
+        for(const m of list){
+            let b=buckets.get(m.material.uuid);
+            if(!b){b={material:m.material,pos:[],nor:[],uv:[],idx:[],base:0};buckets.set(m.material.uuid,b);}
+            const mat=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld);
+            const nm=new THREE.Matrix3().getNormalMatrix(mat);
+            const P=m.geometry.attributes.position,N=m.geometry.attributes.normal,U=m.geometry.attributes.uv;
+            const v=new THREE.Vector3();
+            for(let i=0;i<P.count;i++){
+                v.fromBufferAttribute(P,i).applyMatrix4(mat);b.pos.push(v.x,v.y,v.z);
+                if(N){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();b.nor.push(v.x,v.y,v.z);}else b.nor.push(0,1,0);
+                if(U)b.uv.push(U.getX(i),U.getY(i));else b.uv.push(0,0);
+            }
+            const ix=m.geometry.index;
+            if(ix)for(let i=0;i<ix.count;i++)b.idx.push(ix.getX(i)+b.base);
+            else for(let i=0;i<P.count;i++)b.idx.push(i+b.base);
+            b.base+=P.count;m.parent?.remove(m);removed++;
+        }
+        for(const b of buckets.values()){
+            const geo=new THREE.BufferGeometry();
+            geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));
+            geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));
+            geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
+            geo.setIndex(b.idx);
+            root.add(new THREE.Mesh(geo,b.material));
+        }
+        return removed;
     }
     /**
      * Veste uma Mesh(BoxGeometry) existente. Retorna true se aplicado.
@@ -127,7 +163,18 @@ class DriverBuildingFacadeR92 {
         const uv=mesh.geometry.attributes.uv;
         this.scaleBoxUV(uv.array,w,h,d);
         uv.needsUpdate=true;
-        mesh.material=[set.side,set.side,set.roof,set.roof,set.side,set.side];
+        // R97: BoxGeometry tem 6 grupos (6 draw calls por prédio). Reordena os índices
+        // para [laterais x4 | telhado/base x2] e deixa só 2 grupos (2 draw calls).
+        const g=mesh.geometry;
+        if(g.index&&g.index.count===36&&!g.userData.r97Grouped){
+            const src=g.index.array,dst=new src.constructor(36);
+            const order=[0,1,4,5,2,3];                       // px,nx,pz,nz,py,ny
+            order.forEach((f,i)=>{for(let k=0;k<6;k++)dst[i*6+k]=src[f*6+k];});
+            src.set(dst);g.index.needsUpdate=true;
+            g.clearGroups();g.addGroup(0,24,0);g.addGroup(24,12,1);
+            g.userData.r97Grouped=true;
+            mesh.material=[set.side,set.roof];
+        }else mesh.material=[set.side,set.side,set.roof,set.roof,set.side,set.side];
         if(opts.crown!==false)this.crown(mesh,w,h,d,opts.seed||0);
         mesh.userData.facadeR92=style;
         return true;

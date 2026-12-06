@@ -1742,6 +1742,12 @@
                 if(this.playerCar)this.playerCar._abandonedR91=this.mode!=='driving';
                 this._aiFrame=((this._aiFrame||0)+1)%3;
                 let aiSlot=0;
+                // R97: sob pressão de desempenho (resolução dinâmica no piso) a IA
+                // "distante" começa em 120 m em vez de 260 m.
+                const dynS=this._dynRes?.scale,gq=this._graphicsQuality;
+                const pressured=gq?.dynamic&&dynS!=null&&dynS<=gq.minPixelRatio*1.05;
+                const farLimit=pressured?Math.max(120,(gq.vehicleLod||0)*1.6):
+                    Math.max(260,(gq?.vehicleLod||0)*2);
                 for (const vehicle of this.vehicles) {
                     if (vehicle === this.playerCar || vehicle.missionParked || vehicle.isSecret ||
                         vehicle===this.policeDoorTransition?.vehicle ||
@@ -1754,7 +1760,7 @@
                     const far=!vehicle.isPolice&&!vehicle.isTarget&&!vehicle.isMafia&&
                         !vehicle.scriptedDrive&&!vehicle._cp07Rival&&playerPos&&
                         Math.hypot(vehicle.x-playerPos.x,vehicle.z-playerPos.z)>
-                            Math.max(260,(this._graphicsQuality?.vehicleLod||0)*2);
+                            farLimit;
                     if(far){
                         vehicle._aiAcc=(vehicle._aiAcc||0)+dt;
                         if(aiSlot%3!==this._aiFrame)continue;

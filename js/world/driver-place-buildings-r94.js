@@ -128,10 +128,53 @@ class DriverPlaceBuildingsR94 {
         }
         const kit=this.KITS[place.type]||this.KITS.loja;
         kit.call(this,out,style,place);
+        // R97: funde as malhas estáticas por material (1 draw call por material,
+        // em vez de ~25 por local). Letreiros (texturas únicas) viram 1 malha cada.
+        this.merge(g);
         // Posição: a base da porta fica na face da parede.
         g.position.set(plan.wall.x,place.y||0,plan.wall.z);
         g.rotation.y=plan.heading;
         return out;
+    }
+    /**
+     * Funde todas as Mesh filhas (com transformações assadas) agrupando por material.
+     * Retorna o número de malhas removidas.
+     */
+    static merge(root){
+        if(typeof THREE==='undefined')return 0;
+        root.updateMatrixWorld(true);
+        const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const buckets=new Map();let removed=0;
+        const meshes=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.material&&!Array.isArray(o.material))meshes.push(o);});
+        for(const m of meshes){
+            const geo=m.geometry;if(!geo.attributes?.position)continue;
+            const key=m.material.uuid;
+            let b=buckets.get(key);if(!b){b={material:m.material,pos:[],nor:[],uv:[],idx:[],base:0};buckets.set(key,b);}
+            const mat=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld);
+            const nmat=new THREE.Matrix3().getNormalMatrix(mat);
+            const P=geo.attributes.position,N=geo.attributes.normal,U=geo.attributes.uv;
+            const v=new THREE.Vector3();
+            for(let i=0;i<P.count;i++){
+                v.fromBufferAttribute(P,i).applyMatrix4(mat);b.pos.push(v.x,v.y,v.z);
+                if(N){v.fromBufferAttribute(N,i).applyMatrix3(nmat).normalize();b.nor.push(v.x,v.y,v.z);}else b.nor.push(0,1,0);
+                if(U)b.uv.push(U.getX(i),U.getY(i));else b.uv.push(0,0);
+            }
+            if(geo.index){for(let i=0;i<geo.index.count;i++)b.idx.push(geo.index.getX(i)+b.base);}
+            else for(let i=0;i<P.count;i++)b.idx.push(i+b.base);
+            b.base+=P.count;
+            m.parent?.remove(m);removed++;
+        }
+        for(const b of buckets.values()){
+            const geo=new THREE.BufferGeometry();
+            geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));
+            geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));
+            geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
+            geo.setIndex(b.idx);
+            const mesh=new THREE.Mesh(geo,b.material);
+            mesh.userData.r94Merged=true;
+            root.add(mesh);
+        }
+        return removed;
     }
     /** Letreiro plano colado na fachada. */
     static sign(out,text,bg,fg,w,h,y,z=.09,icon=''){

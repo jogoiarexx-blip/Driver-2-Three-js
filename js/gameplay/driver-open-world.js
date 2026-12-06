@@ -519,7 +519,7 @@ class DriverOpenWorld {
             if(!p.marker)continue;
             this.game.scene?.remove(p.marker);
             p.marker.traverse(o=>{
-                if(o.material){o.material.dispose?.();}
+                if(o.userData?.r94Merged)o.geometry?.dispose?.();   // geometria própria do local
             });
         }
         this.places=[];
@@ -528,7 +528,7 @@ class DriverOpenWorld {
     refreshMarker(place){
         if(!place?.marker)return;
         this.game.scene.remove(place.marker);
-        // Geometrias/materiais da fachada são compartilhados (cache): não descartar.
+        place.marker.traverse(o=>{if(o.userData?.r94Merged)o.geometry?.dispose?.();});
         place.marker=this.buildMarker(place);
     }
 

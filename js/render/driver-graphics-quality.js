@@ -211,20 +211,24 @@ class DriverGraphicsQuality {
                 const b=new THREE.BoxGeometry(bike?.18:.34,rad*2,rad*2);
                 b.translate(sx*(bike?0:wx),rad,sz*wz);parts.push(b);
             }
-            geos.wheels=DriverGraphicsQuality.merge(parts);
+            const paint=(geo,r,g2,b2)=>{
+                const n=geo.attributes.position.count,arr=[];
+                for(let i=0;i<n;i++)arr.push(r,g2,b2);
+                geo.setAttribute('color',new THREE.Float32BufferAttribute(arr,3));return geo;};
+            const dark=parts.map(p=>paint(p,.07,.07,.07));
             const glass=new THREE.BoxGeometry(w*.88,h*.22,l*(bus?.92:.42));
             glass.translate(0,.35+h+(bike?.4:h*.42),bus?0:-l*.06);
-            geos.glass=glass;
+            if(!bike)dark.push(paint(glass,.49,.83,.99));
+            if(!bus)dark.push(paint(geos.cab.clone(),.12,.16,.22));
+            // R97: rodas + vidro + cabine numa só geometria (2 draw calls por carro, não 4).
+            geos.dark=DriverGraphicsQuality.merge(dark);
         }
         const g=new THREE.Group();
         g.name='driver-vehicle-lod-proxy';
         g.add(new THREE.Mesh(geos.body,mats.body));
-        if(!bus)g.add(new THREE.Mesh(geos.cab,mats.cab));
         const shared=this._proxyShared||(this._proxyShared={
-            tire:new THREE.MeshLambertMaterial({color:0x111111}),
-            glass:new THREE.MeshLambertMaterial({color:0x7dd3fc,emissive:0x0c4a6e})});
-        if(geos.wheels)g.add(new THREE.Mesh(geos.wheels,shared.tire));
-        if(!bike)g.add(new THREE.Mesh(geos.glass,shared.glass));
+            dark:new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true})});
+        if(geos.dark)g.add(new THREE.Mesh(geos.dark,shared.dark));
         // Geometrias/materiais compartilhados: GPUResourceUtils não libera.
         g.userData.cc0SharedAsset=true;
         g.visible=false;
@@ -240,15 +244,19 @@ class DriverGraphicsQuality {
     }
     /** Junta BoxGeometries não indexadas/indexadas em uma BufferGeometry. */
     static merge(list){
-        const pos=[],nor=[];
+        const pos=[],nor=[],col=[];let hasColor=false;
         for(const gq of list){
             const g2=gq.index?gq.toNonIndexed():gq;
             pos.push(...g2.attributes.position.array);
             nor.push(...g2.attributes.normal.array);
+            const c=g2.attributes.color;
+            if(c){hasColor=true;col.push(...c.array);}
+            else for(let i=0;i<g2.attributes.position.count;i++)col.push(1,1,1);
         }
         const out=new THREE.BufferGeometry();
         out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
         out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+        if(hasColor)out.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
         return out;
     }
     /** level: 0 = completo, 1 = volume simples, 2 = oculto. */
@@ -289,7 +297,11 @@ class DriverGraphicsQuality {
         const p=game?._graphicsQuality;
         if(!p||!game.camera||!Array.isArray(game.vehicles))return null;
         const cx=game.camera.position.x,cz=game.camera.position.z;
-        const lod2=p.vehicleLod*p.vehicleLod,cull2=p.vehicleCull*p.vehicleCull;
+        // R97: com a resolução dinâmica no piso (GPU/CPU sufocados), a distância do LOD
+        // completo encolhe 30%: mais carros viram volume simples (2 draw calls).
+        const dyn=game._dynRes?.scale,pressure=(p.dynamic&&dyn!=null&&dyn<=p.minPixelRatio*1.05)?.7:1;
+        const lodD=p.vehicleLod*pressure;
+        const lod2=lodD*lodD,cull2=p.vehicleCull*p.vehicleCull;
         const counts=game._lodCounts||(game._lodCounts=[0,0,0]);
         let i=0;
         for(const v of game.vehicles){

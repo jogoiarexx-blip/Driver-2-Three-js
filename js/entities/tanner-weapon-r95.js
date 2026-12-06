@@ -125,19 +125,38 @@ class DriverTannerWeaponR95 {
         this.updateHud();
         return true;
     }
+    /** R97: traçantes e faíscas vêm de um pool fixo (sem alocar malhas por tiro). */
+    poolGet(kind){
+        const W=DriverTannerWeaponR95,g=this.game;
+        const pool=this._pool||(this._pool={tracer:[],spark:[]});
+        let m=pool[kind].find(o=>!o.visible);
+        if(!m){
+            if(kind==='tracer'){
+                W.tracerGeo=W.tracerGeo||new THREE.BoxGeometry(.03,.03,1);
+                W.tracerMat=W.tracerMat||new THREE.MeshBasicMaterial({color:0xfde68a});
+                m=new THREE.Mesh(W.tracerGeo,W.tracerMat);
+            }else{
+                W.sparkGeo=W.sparkGeo||new THREE.SphereGeometry(.12,6,4);
+                W.sparkMat=W.sparkMat||new THREE.MeshBasicMaterial({color:0xfbbf24});
+                m=new THREE.Mesh(W.sparkGeo,W.sparkMat);
+            }
+            m.frustumCulled=false;m.userData.cc0SharedAsset=true;
+            if(pool[kind].length>=12)return null;
+            pool[kind].push(m);g.scene.add(m);
+        }
+        return m;
+    }
     tracer(x0,y0,z0,x1,y1,z1,hitWall){
         const g=this.game;if(!g.scene||typeof THREE==='undefined')return;
         const len=Math.hypot(x1-x0,z1-z0);
-        const m=new THREE.Mesh(DriverTannerWeaponR95.tracerGeo||(DriverTannerWeaponR95.tracerGeo=
-            new THREE.BoxGeometry(.03,.03,1)),
-            new THREE.MeshBasicMaterial({color:0xfde68a,transparent:true,opacity:.9}));
-        m.scale.z=len;m.position.set((x0+x1)/2,y0,(z0+z1)/2);
-        m.rotation.y=Math.atan2(x1-x0,z1-z0);
-        g.scene.add(m);this.tracers.push({m,life:.07});
+        const m=this.poolGet('tracer');
+        if(m){m.scale.set(1,1,len);m.position.set((x0+x1)/2,y0,(z0+z1)/2);
+            m.rotation.set(0,Math.atan2(x1-x0,z1-z0),0);m.visible=true;
+            this.tracers.push({m,life:.07});}
         if(hitWall){
-            const s=new THREE.Mesh(new THREE.SphereGeometry(.12,6,4),
-                new THREE.MeshBasicMaterial({color:0xfbbf24}));
-            s.position.set(x1,y1,z1);g.scene.add(s);this.tracers.push({m:s,life:.12,own:true});
+            const s=this.poolGet('spark');
+            if(s){s.scale.set(1,1,1);s.position.set(x1,y1,z1);s.rotation.set(0,0,0);s.visible=true;
+                this.tracers.push({m:s,life:.12});}
         }
     }
     // -------------------------------------------------------------- quadro
@@ -164,8 +183,7 @@ class DriverTannerWeaponR95 {
         if(this.flash>0)this.flash-=dt;
         for(let i=this.tracers.length-1;i>=0;i--){
             const t=this.tracers[i];t.life-=dt;
-            if(t.life<=0){g.scene.remove(t.m);if(t.own){t.m.geometry.dispose();t.m.material.dispose();}
-                this.tracers.splice(i,1);}
+            if(t.life<=0){t.m.visible=false;this.tracers.splice(i,1);}
         }
         // Pose do braço (depois do mixer): sobe ao sacar, desce ao guardar.
         const target=this.drawn?1:0;

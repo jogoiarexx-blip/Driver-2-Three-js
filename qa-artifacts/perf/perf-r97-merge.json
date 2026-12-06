@@ -1,0 +1,26 @@
+{
+  "label": "r97-merge",
+  "preset": "baixo",
+  "seconds": 6,
+  "date": "2026-12-06T23:01:06.017Z",
+  "note": "Chromium headless + SwiftShader (CPU). Comparação relativa apenas.",
+  "cities": {
+    "chicago": {
+      "loadMs": 3277,
+      "frames": 75,
+      "fpsAvg": 12.43,
+      "fps1Low": 6,
+      "frameMsP50": 66.7,
+      "frameMsP99": 166.6,
+      "drawCalls": 600,
+      "triangles": 263133,
+      "geometries": 726,
+      "textures": 62,
+      "jsHeapMB": 224.9,
+      "pixelRatio": 0.625,
+      "vehicles": 48,
+      "graphics": "baixo"
+    }
+  },
+  "pageErrors": []
+}

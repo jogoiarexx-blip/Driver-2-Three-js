@@ -4,6 +4,21 @@ Recriação experimental de Driver 2 para navegador, baseada em Three.js. O proj
 
 > **Checklist permanente do desenvolvimento:** [AUDITORIA-MESTRA-DRIVER2.md](AUDITORIA-MESTRA-DRIVER2.md). Contém avaliação de Chicago, gameplay, física, GLBs, performance, arquitetura, QA e prioridades P0–P3. **Consultar e atualizar em toda revisão**, com testes antes/depois, evidências, pendências e deploy. A auditoria inicial registrou 920/940 (20 falhas) na R58. A R59 recuperou a suíte de lógica: **942/942 testes verdes em Node 22 e 24** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600150)), com smoke Chromium das quatro cidades **aprovado** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600145)). A homologação Chromium, saves, partida integral e mobile segue separada; Pages publicado não equivale a jogo certificado.
 
+## R97 — Otimizações CP14 (06/12/2026)
+
+Medição com `tools/perf-probe.cjs` (Chromium + SwiftShader, Chicago, 6 s). **Valores só servem de comparação relativa antes/depois; não são medidas de GPU real** (nenhum 60 FPS GTX 1050 / 30 FPS Android é afirmado).
+
+| Métrica (preset Baixo) | Antes (R96) | Depois (R97) |
+|---|---|---|
+| Draw calls | 600 | 492 |
+| Triângulos | 262 388 | 263 153 |
+| Heap JS (MB) | 214 | 163 |
+| FPS médio (SwiftShader) | 12,2 | 12,3 |
+
+Muito Baixo: 379 draw calls, 202 k triângulos, 15,8 FPS (SwiftShader).
+
+Mudanças: lojas/postos/oficinas mesclados por material; fachadas com grupos reordenados (2 materiais em vez de 6 chamadas); coroas mescladas; proxy LOD de veículo em 2 malhas (cor por vértice); LOD mais agressivo sob resolução dinâmica no piso; IA distante a partir de 120 m sob pressão; traçantes/faíscas da arma em pool fixo (sem alocar por tiro). Não feito: InstancedMesh, compressão de texturas, medição em hardware real.
+
 ## R96 — Campanha validada, salto e malha de Chicago ampliada (06/12/2026)
 
 15 missões iniciam/concluem/pagam uma vez em Chromium real; Tanner salta; rotas de Chicago passam de 21 para 47 setores com via ligada (medido, nenhum certificado). Detalhes: `docs/EXPANSAO-R92-CONTROLES-CHICAGO.md`.

@@ -96,3 +96,19 @@ Painel de resumo (K) com o **Diário de missões**: 15 missões da campanha por 
 - **Salto do Tanner:** `Space` a pé (B no controle). Altura ~0,9 m, custa 12% de fôlego, não repete segurando, não salta sem fôlego, som ao saltar/cair. Obstáculos baixos que respeitam altura podem ser transpostos.
 - **CP02 — malha de Chicago:** a rota A* (`DriverPursuitNavigation`) cobria só ±320 m; agora cobre todo o mundo quando origem ou destino ficam além disso (limite 900 nós). Missões atuais ficam idênticas. Medido (`chicago/sector-validation-r96.json`): **47 setores com via ligada** (antes 21), 1 com degrau, 5 isolados (00_05, 03_10, 04_09, 04_10, 06_07), 1 sem via. **Nenhum certificado** — falta teste humano (E4) e dispositivo real (E5).
 - **Não feito nesta rodada:** animação de roubo de carro; armas além da pistola; escalada real de muros.
+
+## R97 — Otimizações CP14 (06/12/2026)
+
+Medição com `tools/perf-probe.cjs` (Chromium + SwiftShader, Chicago, 6 s). **Valores só servem de comparação relativa antes/depois; não são medidas de GPU real** (nenhum 60 FPS GTX 1050 / 30 FPS Android é afirmado).
+
+| Métrica (preset Baixo) | Antes (R96) | Depois (R97) |
+|---|---|---|
+| Draw calls | 600 | 492 |
+| Triângulos | 262 388 | 263 153 |
+| Heap JS (MB) | 214 | 163 |
+| FPS médio (SwiftShader) | 12,2 | 12,3 |
+
+Muito Baixo: 379 draw calls, 202 k triângulos, 15,8 FPS (SwiftShader).
+
+Mudanças: lojas/postos/oficinas mesclados por material; fachadas com grupos reordenados (2 materiais em vez de 6 chamadas); coroas mescladas; proxy LOD de veículo em 2 malhas (cor por vértice); LOD mais agressivo sob resolução dinâmica no piso; IA distante a partir de 120 m sob pressão; traçantes/faíscas da arma em pool fixo (sem alocar por tiro). Não feito: InstancedMesh, compressão de texturas, medição em hardware real.
+

@@ -1,4 +1,4 @@
-name: R88-R96 - Mundo aberto, controles, interiores e campanha
+name: R88-R97 - Mundo aberto, campanha e desempenho
 on:
   workflow_dispatch:
   pull_request:
