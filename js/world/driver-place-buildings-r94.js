@@ -19,7 +19,27 @@ class DriverPlaceBuildingsR94 {
 
     // ---------------------------------------------------------------- plano
     /** Pura (testável): acha a parede atrás da calçada ou um terreno livre. */
-    static plan(city,spot){
+    /** Tipos que ganham um edifício próprio num terreno livre (não uma placa na parede de outro). */
+    static LOT={posto:{w:13,d:8,h:3.8,wall:0xe5e7eb},oficina:{w:15,d:10,h:5.8,wall:0x6b7280},
+        loja:{w:11,d:8,h:4.4,wall:0xd6d3d1},concessionaria:{w:16,d:10,h:5,wall:0xe2e8f0},
+        restaurante:{w:11,d:8,h:4.4,wall:0xb45309},taxi:{w:9,d:7,h:4.2,wall:0xfacc15}};
+    static lotPlan(city,spot,size){
+        const nx=Math.sin(spot.heading),nz=Math.cos(spot.heading),tx=-nz,tz=nx;
+        const blocked=(x,z,r=.25)=>!!city.isPointBlocked?.(x,z,r,.3);
+        if(blocked(spot.x,spot.z,.4))return null;
+        const off=1.7+size.d/2,cx=spot.x-nx*off,cz=spot.z-nz*off;
+        for(let a=-size.w/2-1;a<=size.w/2+1;a+=2)for(let b=-size.d/2-1;b<=size.d/2+1;b+=2){
+            const px=cx+tx*a+nx*b,pz=cz+tz*a+nz*b;
+            if(blocked(px,pz,.7)||city.isWaterAt?.(px,pz))return null;
+        }
+        return {mode:'kiosk',lot:size,nx,nz,face:1.7,
+            wall:{x:spot.x-nx*1.7,z:spot.z-nz*1.7},center:{x:cx,z:cz},
+            door:{x:spot.x,z:spot.z},out:{x:spot.x+nx*1.6,z:spot.z+nz*1.6},
+            heading:spot.heading};
+    }
+    static plan(city,spot,type){
+        const size=this.LOT[type];
+        if(size){const lot=this.lotPlan(city,spot,size);if(lot)return lot;}
         // heading = atan2(dx,dz): direção da calçada para a RUA; o prédio fica no sentido oposto.
         const nx=Math.sin(spot.heading),nz=Math.cos(spot.heading);
         const blocked=(x,z,r=.25)=>!!city.isPointBlocked?.(x,z,r,.3);
@@ -95,14 +115,15 @@ class DriverPlaceBuildingsR94 {
         };
         const out={group:g,collider:null,add};
         if(plan.mode==='kiosk'){
-            // Edifício pequeno com colisão (9x7x4,6), frente voltada para a rua.
-            const m=new THREE.Mesh(this.geo(9,4.6,7),this.mat(style.wall||0x9ca3af));
-            m.position.set(0,2.3,-3.5-plan.face+1.7);L.add(m);
-            add(9.4,.35,7.4,0,4.75,-3.5-plan.face+1.7,style.roof||0x475569);
-            // Caixa de colisão no mundo (eixo alinhado).
+            const Z=plan.lot||{w:9,d:7,h:4.6,wall:0x9ca3af};
+            const m=new THREE.Mesh(this.geo(Z.w,Z.h,Z.d),this.mat(style.wall||Z.wall));
+            m.position.set(0,Z.h/2,-Z.d/2);L.add(m);
+            add(Z.w+.4,.35,Z.d+.4,0,Z.h+.17,-Z.d/2,style.roof||0x475569);
+            // Rodapé e faixa de cor do negócio dão volume à fachada.
+            add(Z.w+.1,.35,.2,0,.17,.05,0x374151);
             const cx=plan.center.x,cz=plan.center.z;
             const alongX=Math.abs(plan.nx)>Math.abs(plan.nz);
-            const hw=alongX?3.5:4.5,hd=alongX?4.5:3.5;
+            const hw=(alongX?Z.d:Z.w)/2,hd=(alongX?Z.w:Z.d)/2;
             out.collider={minX:cx-hw,maxX:cx+hw,minZ:cz-hd,maxZ:cz+hd,r94Place:place.id};
         }
         const kit=this.KITS[place.type]||this.KITS.loja;
@@ -187,12 +208,18 @@ DriverPlaceBuildingsR94.KITS={
         out.add(.9,.35,.3,0,5.1,.22,0xfacc15);                     // lâmpada de táxi
     },
     oficina(out,s,p){
-        out.add(4.2,3.4,.14,0,1.7,.1,0x475569);
-        for(let i=0;i<6;i++)out.add(4.0,.07,.05,0,.5+i*.52,.2,0x94a3b8);
-        out.add(1.0,2.2,.14,3.7,1.1,.08,0x1e3a8a);
-        out.add(.9,.9,.9,-3.1,.45,1.6,0x111827);out.add(.9,.9,.9,-3.1,1.35,1.6,0x1f2937); // pilha de pneus
-        out.add(5.4,.28,.06,0,3.7,.12,0xf97316);
-        this.sign(out,'OFICINA MECÂNICA','#f97316','#111827',4.2,.8,4.5,.1,'🔧');
+        // Dois portões de serviço + porta do escritório, em edifício próprio.
+        for(const x of [-3.6,.4]){
+            out.add(3.4,3.5,.14,x,1.75,.1,0x475569);
+            for(let i=0;i<6;i++)out.add(3.2,.07,.05,x,.5+i*.52,.2,0x94a3b8);
+            out.add(3.6,.15,.18,x,3.6,.12,0xf97316);
+        }
+        this.door(out,0x1e3a8a,1.3,2.5,true);                  // sempre no centro-x=0 → deslocado abaixo
+        out.group.children[0].children.slice(-5).forEach(m=>{m.position.x+=5.6;});
+        out.add(.9,.9,.9,-6.4,.45,1.8,0x111827);out.add(.9,.9,.9,-6.4,1.35,1.8,0x1f2937);   // pneus
+        out.add(.9,.9,.9,-5.4,.45,2.1,0x111827);
+        out.add(.6,1.1,.6,6.3,.55,1.5,0xdc2626);                                            // bomba de óleo
+        this.sign(out,'OFICINA MECÂNICA','#f97316','#111827',5.2,.9,4.75,.1,'🔧');
     },
     concessionaria(out,s,p){
         out.add(6.4,3.2,.1,0,1.7,.08,0x38bdf8,{opacity:.55});
@@ -204,9 +231,10 @@ DriverPlaceBuildingsR94.KITS={
     },
     loja(out,s,p){
         this.door(out,0x365314,1.6,2.6,true);
-        this.windowPane(out,-3.0,1.6,2.8,1.6,true);
-        out.add(5.6,.12,.14,0,3.2,.14,0xa3e635,{basic:true});
-        this.sign(out,'LOJA 24H','#ecfccb','#365314',3.0,.7,4.0,.1,'🛒');
+        this.windowPane(out,-3.3,1.7,3.0,1.7,true);this.windowPane(out,3.3,1.7,3.0,1.7,true);
+        this.awning(out,[0xa3e635,0xf8fafc,0xa3e635,0xf8fafc],7.6,3.3);
+        out.add(1.3,.9,.5,-4.6,.45,1.4,0x7c2d12);                                           // caixotes à venda
+        this.sign(out,'LOJA 24H','#ecfccb','#365314',3.4,.8,4.1,.1,'🛒');
     },
     hospital(out,s,p){
         this.door(out,0xe5e7eb,3.0,2.8,true);
@@ -236,12 +264,25 @@ DriverPlaceBuildingsR94.KITS={
         this.sign(out,'CLUBE DE CORRIDAS','#111827','#f97316',4.8,.8,4.9,.1,'🏁');
     },
     posto(out,s,p){
-        // Posto: cobertura sobre duas bombas, sem interior.
-        for(const x of [-3.2,3.2])out.add(.3,4.2,.3,x,2.1,2.6,0x94a3b8);
-        out.add(7.4,.4,3.8,0,4.3,1.9,0xfacc15);
-        out.add(7.4,.18,.12,0,4.0,3.8,0xdc2626);
-        this.pump(out,-1.4,2.6);this.pump(out,1.4,2.6);
-        this.sign(out,'POSTO','#facc15','#111827',3.0,.7,4.7,3.82,'⛽');
+        // Posto real: loja de conveniência ao fundo, cobertura com 4 bombas e totem de preços.
+        if(p.plan?.lot){
+            this.door(out,0x0f766e,1.8,2.6,true);
+            this.windowPane(out,-3.8,1.7,3.2,1.5,true);this.windowPane(out,3.8,1.7,3.2,1.5,true);
+            out.add(11.5,.45,.2,0,3.45,.15,0xdc2626);
+            this.sign(out,'CONVENIÊNCIA','#fef9c3','#7f1d1d',4.0,.55,3.45,.26);
+        }
+        const zc=p.plan?.lot?4.4:2.6;
+        for(const x of [-4.6,4.6])out.add(.3,4.2,.3,x,2.1,zc,0x94a3b8);
+        out.add(10.4,.45,4.4,0,4.3,zc,0xfacc15);
+        out.add(10.4,.22,.14,0,4.0,zc+2.2,0xdc2626);
+        for(const x of [-2.4,2.4]){out.add(1.4,.14,3.0,x,.08,zc,0x9ca3af);   // ilha
+            this.pump(out,x-.35,zc);this.pump(out,x+.35,zc);}
+        // Totem de preços na calçada (poste com painel iluminado).
+        out.add(.35,5.2,.35,-6.8,2.6,zc+1.4,0x475569);
+        out.add(1.6,1.8,.3,-6.8,5.1,zc+1.4,0xfacc15);
+        out.add(1.3,.4,.05,-6.8,5.5,zc+1.57,0xdc2626,{basic:true});
+        out.add(1.3,.9,.05,-6.8,4.8,zc+1.57,0x111827);
+        this.sign(out,'POSTO','#facc15','#111827',3.0,.7,4.7,zc+2.3,'⛽');
     }
 };
 if(typeof module!=='undefined'&&module.exports)module.exports=DriverPlaceBuildingsR94;

@@ -109,18 +109,46 @@ class DriverPlaceInteriorsR94 {
             B(counter.x,.55,counter.z,4,1.1,1.4,0x334155,true);B(counter.x,1.2,counter.z,.8,.3,.6,0x22c55e,false,true);
             break;
         case 'hospital':
-            for(const x of [-8,-2.5,3]){B(x,.45,8.5,2.4,.9,4,0xf8fafc,true);B(x,1.1,9.3,2.4,.5,.4,0x93c5fd);
-                B(x+1.5,2.4,8,.12,3.6,4.2,0x60a5fa);}
+            // Enfermaria: 3 leitos com cortina, monitor e soro.
+            for(const x of [-8,-2.5,3]){
+                B(x,.45,8.5,2.4,.9,4,0xf8fafc,true);B(x,1.0,7.2,2.2,.25,1.2,0x93c5fd);          // leito + travesseiro
+                B(x,1.1,9.8,2.4,.5,.4,0x93c5fd);
+                B(x+1.5,2.4,8,.12,3.6,4.2,0x60a5fa);                                            // cortina
+                B(x-1.0,1.4,10.0,.55,.45,.25,0x0f172a,false,false);B(x-1.0,1.4,9.86,.4,.3,.05,0x22c55e,false,true); // monitor
+                B(x+1.0,1.8,6.6,.08,2.2,.08,0xcbd5e1);B(x+1.0,2.9,6.6,.35,.5,.2,0xe0f2fe);      // suporte de soro
+            }
+            // Recepção + cadeiras de espera + totem de senha.
             B(counter.x,.6,counter.z,6.4,1.2,1.7,0xe2e8f0,true);B(counter.x,1.35,counter.z,1,.3,.6,0x22d3ee,false,true);
-            B(9,.5,-6,2,1,1,0xcbd5e1,true);for(const x of [-9,9])B(x,.4,-4,.8,.8,5,0x93c5fd,true);
+            for(const x of [-8,-6.6,-5.2])B(x,.35,-5.5,1.1,.7,1.0,0x2563eb,true);
+            B(-6.6,.5,-8.2,3.6,.12,.3,0x1e3a8a);
+            B(5.8,1.1,-4.2,.6,2.2,.6,0x0ea5e9,true,true);
+            // Sala de raio-X (canto) e maca de emergência.
+            B(9,.5,-6,2,1,1,0xcbd5e1,true);B(9,1.6,-6,1.6,.2,2.6,0xcbd5e1);B(9.0,2.8,-6,.3,1.6,.3,0x64748b);
+            B(8.6,1.5,-3.2,2.6,.9,.3,0x93c5fd,true,true);
+            for(const x of [-9.6,9.6])B(x,.4,-1.8,.8,.8,3.2,0x93c5fd,true);                    // macas
+            B(-9.6,.95,-1.8,.8,.12,3.0,0xef4444);
             B(0,4.2,10.4,8,.1,.1,0xef4444,false,true);B(0,3.0,10.4,.8,.1,.1,0xef4444,false,true);
+            B(-3,3.9,0,2.6,.5,.12,0x22c55e,false,true);B(3,3.9,0,2.6,.5,.12,0x38bdf8,false,true);  // placas de corredor
             break;
         case 'delegacia':
+            // Balcão e mesa de despacho.
             B(counter.x,.6,counter.z,9,1.2,1.7,0x1e293b,true);B(counter.x,2.3,counter.z,9,2,.12,0x7dd3fc);
-            for(let i=0;i<9;i++)B(-11+i*.28,2.2,6,.1,4.4,.1,0x111827);B(-8.2,.1,6,4.4,.2,.12,0x111827);   // grades da cela
-            B(-8.2,2.2,10.4,4.4,4.4,.3,0x374151,true);B(-8.5,.4,8,2.6,.8,1.6,0x6b7280,true);
+            // CADEIA: três celas com grades, beliche e vaso.
+            for(const cx of [-9.4,-5.4,-1.4]){
+                for(let i=0;i<10;i++)B(cx-1.8+i*.4,2.2,6.2,.1,4.4,.1,0x111827);
+                B(cx,.1,6.2,4,.2,.14,0x111827);B(cx,4.3,6.2,4,.16,.14,0x111827);
+                B(cx,2.2,10.4,4,4.4,.3,0x374151,true);
+                B(cx-1.2,.55,9.2,1.4,.5,2.2,0x6b7280,true);B(cx-1.2,1.35,9.2,1.4,.4,2.2,0x57534e,true);  // beliche
+                B(cx+1.3,.4,9.9,.6,.8,.6,0xe5e7eb,true);                                                  // vaso
+                B(cx+1.9,2,6.2,.16,4,.2,0x0b0f14);                                                         // divisória
+            }
+            B(-3.4,.1,6.2,.1,.2,.1,0x0b0f14);
+            B(-1.4+2.3,1.1,6.0,.5,.3,.2,0xfacc15,false,true);                                          // placa CADEIA
             B(8,2.6,10.5,6,3,.15,0x92400e);B(8,2.6,10.4,5.4,2.4,.1,0xfde68a,false,true);                  // quadro de procurados
+            // Mesas de delegados e arquivo.
             B(8,.4,-4,5,.8,.9,0x4b5563,true);B(-3,.4,-5,.8,.8,.8,0x1d4ed8,true);
+            B(5,.4,2,2.2,.8,1.0,0x4b5563,true);B(5,.95,2,.5,.3,.4,0x0f172a,false,true);
+            B(10.9,1.1,-1,.6,2.2,3,0x6b7280,true);
             break;
         case 'transportadora':
             for(const [x,z,h] of [[-8,5,2],[-8,8,3],[-5,8,1.6],[9,-4,3],[9,-1,1.6]]){
@@ -155,6 +183,17 @@ class DriverPlaceInteriorsR94 {
         p.push([-6.7,H/2,-10.8,10,H,.6,W,false]);p.push([6.7,H/2,-10.8,10,H,.6,W,false]);
         p.push([0,H-.3+.35,0,24,.35,22,0xf1f5f9,false]);
         p.push([0,5.4,-10.8,3.9,1.6,.6,W,false]);                    // verga acima da porta
+        // R95: acabamento — rodapé, friso, luminárias e vigas no teto.
+        const trim=0x1f2937;
+        p.push([0,.2,10.45,23.2,.4,.12,trim,false]);
+        p.push([-11.45,.2,0,.12,.4,21.2,trim,false]);p.push([11.45,.2,0,.12,.4,21.2,trim,false]);
+        p.push([-6.7,.2,-10.45,9.8,.4,.12,trim,false]);p.push([6.7,.2,-10.45,9.8,.4,.12,trim,false]);
+        p.push([0,3.1,10.45,23.2,.14,.1,0xe5e7eb,false]);
+        p.push([-11.45,3.1,0,.1,.14,21.2,0xe5e7eb,false]);p.push([11.45,3.1,0,.1,.14,21.2,0xe5e7eb,false]);
+        for(const x of [-6,0,6])for(const z of [-5,3]){
+            p.push([x,5.95,z,2.6,.1,.7,0xfffbe6,true]);                  // luminária
+        }
+        for(const x of [-8,-2,4,10])p.push([x-1,5.8,0,.3,.3,21.6,0xcbd5e1,false]);  // vigas
         p.push([0,3.6,-10.35,1.8,.3,.12,0x22c55e,true]);             // placa SAÍDA
         p.push([0,.06,-8.8,3.2,.06,2.2,0x16a34a,true]);              // faixa de saída
         return p;

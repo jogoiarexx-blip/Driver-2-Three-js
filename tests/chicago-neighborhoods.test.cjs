@@ -35,7 +35,7 @@ class Texture {
 }
 const THREE={
     Group,Mesh,Sprite,BoxGeometry:Geometry,TorusGeometry:Geometry,
-    CylinderGeometry:Geometry,MeshLambertMaterial:Material,
+    CylinderGeometry:Geometry,PlaneGeometry:Geometry,DoubleSide:2,MeshLambertMaterial:Material,
     MeshBasicMaterial:Material,SpriteMaterial:Material,CanvasTexture:Texture
 };
 const fakeDocument={createElement(type){
@@ -97,21 +97,14 @@ test('somente Chicago recebe as placas e dez marcadores coloridos',()=>{
     const beforeWalls=JSON.stringify(c.canalWallSegments);
     const result=World.build(c);
     assert.equal(result.districts,10);
-    assert.equal(result.labels,10);
+    assert.equal(result.labels,0,'R95: sem placas de bairro no mundo');
     assert.equal(result.addedColliders,0);
     assert.equal(result.mode,'visual-only');
     assert.equal(result.root.parent,c.cityGroup);
     assert.equal(JSON.stringify(c.buildingBoxes),before);
     assert.equal(JSON.stringify(c.canalWallSegments),beforeWalls);
-    assert(captions.includes('GOLD COAST'));
-    assert(captions.includes('MEIGS FIELD'));
-    const markers=packed.find(x=>x.name==='chicago-neighborhood-beacons');
-    assert.equal(markers.parts.length,20);
-    assert(markers.parts.every(p=>p[7]===false),
-        'placas dos bairros não devem brilhar como neon');
-    assert(markers.parts.every(p=>p[1]<5&&p[4]<5),
-        'placas de bairro precisam ficar na altura da rua');
-    assert(markers.parts.every(p=>p[6]===0x637475||p[6]===0xb2b9b4));
+    assert(!captions.includes('GOLD COAST'),'nome do bairro vai para a tela, não para o mundo');
+    assert.equal(packed.find(x=>x.name==='chicago-neighborhood-beacons'),undefined);
     assert.equal(World.build(c),result,'build duplo não gera duplicação');
     assert.equal(c.cityGroup.children.length,1);
 });

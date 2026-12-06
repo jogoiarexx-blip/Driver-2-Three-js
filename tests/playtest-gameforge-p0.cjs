@@ -147,7 +147,9 @@ async function moveUntil(key,test,timeout=65000,arg=null){
         const g=window.DriverGame;
         // A real late-spawned Wrigley V8 must restore its non-default
         // damage, not only the number of vehicles in the fleet.
-        if(g.wrigleyCar)g.wrigleyCar.damage=33;
+        const lateVehicleIndex=g.vehicles.indexOf(g.wrigleyCar);
+        if(lateVehicleIndex<32)throw new Error('Wrigley V8 must be present after the historic 32-car limit');
+        g.wrigleyCar.damage=33;
         const snapshot=g.homeSave.capture(g);
         const stored=g.homeSave.write(snapshot);
         const read=g.homeSave.read();
@@ -157,7 +159,7 @@ async function moveUntil(key,test,timeout=65000,arg=null){
           x:snapshot.vehicles[snapshot.playerIndex].x,
           z:snapshot.vehicles[snapshot.playerIndex].z,
           mission:snapshot.mission.type,
-          lateVehicleDamage:read?.vehicles?.at(-1)?.damage};
+          lateVehicleDamage:read?.vehicles?.[lateVehicleIndex]?.damage};
       });
       assert(result.stored&&result.valid,'game rejected save from active scene');
       assert.equal(result.savedVehicleCount,result.vehicleCount,

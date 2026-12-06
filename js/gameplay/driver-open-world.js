@@ -263,21 +263,40 @@ class DriverOpenWorld {
      * R94: escolhe locais com fachada real (parede atrás da calçada ou terreno
      * livre para um pequeno edifício). Mantém a regra de distância mínima.
      */
-    static resolvePlaces(city,origin,count,minGap=55){
-        const {all}=DriverOpenWorld.resolveSpots(city,origin,count,minGap);
-        const picked=[];
+    static resolvePlaces(city,origin,wants,minGap=55){
+        const {all}=DriverOpenWorld.resolveSpots(city,origin,wants.length*3,minGap);
         const B=typeof DriverPlaceBuildingsR94!=='undefined'?DriverPlaceBuildingsR94:null;
-        for(const c of all){
-            if(picked.length>=count)break;
-            if(!picked.every(p=>Math.hypot(p.spot.x-c.x,p.spot.z-c.z)>=minGap))continue;
-            let plan=null;
-            if(B){try{plan=B.plan(city,c)}catch(_){plan=null}if(!plan)continue;
-                // Portas existentes (lojas, casa) não podem ficar a menos de 14 m.
-                if((city.interiors||[]).some(i=>!i.r94&&i.door&&
-                    Math.hypot(i.door.x-plan.door.x,i.door.z-plan.door.z)<14))continue;}
-            picked.push({spot:c,plan});
+        const picked=[],used=[];
+        const farEnough=c=>used.every(u=>Math.hypot(u.x-c.x,u.z-c.z)>=minGap);
+        const nearDoor=plan=>(city.interiors||[]).some(i=>!i.r94&&i.door&&
+            Math.hypot(i.door.x-plan.door.x,i.door.z-plan.door.z)<14);
+        // Tipos com terreno próprio (posto, oficina, loja…) escolhem primeiro.
+        const order=wants.map((t,i)=>i).sort((a,b)=>(B?.LOT?.[wants[b]]?1:0)-(B?.LOT?.[wants[a]]?1:0));
+        const result=new Array(wants.length).fill(null);
+        for(const i of order){
+            for(const c of all){
+                if(!farEnough(c))continue;
+                let plan=null;
+                if(B){try{plan=B.plan(city,c,wants[i])}catch(_){plan=null}
+                    if(!plan||nearDoor(plan))continue;
+                    if(B.LOT?.[wants[i]]&&!plan.lot)continue;     // 1ª passada: só terreno próprio
+                }
+                result[i]={spot:c,plan};used.push(c);break;
+            }
         }
-        return {picked,all};
+        // 2ª passada: quem não achou terreno próprio aceita fachada na parede.
+        for(let i=0;i<wants.length;i++){
+            if(result[i])continue;
+            for(const c of all){
+                if(!farEnough(c))continue;
+                let plan=null;
+                if(B){try{plan=B.plan(city,c,'__wall')}catch(_){plan=null}
+                    if(!plan||nearDoor(plan))continue;}
+                result[i]={spot:c,plan};used.push(c);break;
+            }
+        }
+        for(const r of result)if(r)picked.push(r);
+        return {picked:result,all};
     }
     rebuildCity(){
         const g=this.game,city=g.city;
@@ -288,19 +307,19 @@ class DriverOpenWorld {
         this.cityKey=g.currentCityKey;
         this.cityGroup=city.cityGroup||null;
         const props=DriverOpenWorld.PROPERTIES.filter(p=>p.city===this.cityKey);
-        const need=DriverOpenWorld.BUSINESS_ORDER.length+props.length;
+        const wants=[...DriverOpenWorld.BUSINESS_ORDER,...props.map(d=>d.kind)];
+        const need=wants.length;
         const origin=city.garageParking||city.safeHouseZone||{x:0,z:0};
-        const {picked,all}=DriverOpenWorld.resolvePlaces(city,origin,need,55);
+        const {picked,all}=DriverOpenWorld.resolvePlaces(city,origin,wants,55);
         this.spots=all.filter((_,i)=>i%3===0).slice(0,220); // destinos de trabalho
         let i=0;
-        const take=()=>picked[i++];
         for(const type of DriverOpenWorld.BUSINESS_ORDER){
-            const s=take();if(!s)break;
+            const s=picked[i++];if(!s)continue;
             this.places.push(this.makePlace({id:this.cityKey+'-'+type,kind:'business',
                 type,name:DriverOpenWorld.BUSINESS[type].label},s.spot,s.plan));
         }
         for(const def of props){
-            const s=take();if(!s)break;
+            const s=picked[i++];if(!s)continue;
             this.places.push(this.makePlace({id:def.id,kind:'property',type:def.kind,
                 name:def.name,def},s.spot,s.plan));
         }

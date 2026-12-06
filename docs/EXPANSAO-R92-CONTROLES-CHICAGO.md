@@ -71,3 +71,14 @@ Pedido: remover placas que não fazem sentido, imóveis diferentes entre si com 
 - Portas novas respeitam as portas já existentes (≥ 14 m).
 
 **Limites conhecidos:** interiores usam geometria agrupada simples (sem texturas); placas de bairro (GREEKTOWN etc.) ainda não foram revisadas; sem teste em hardware real nem com controle físico.
+
+## R95 — Arma, vozes, bairros na tela, locais como edifícios reais
+
+- **Posto, oficina, loja, concessionária, restaurante e táxi** agora são **edifícios próprios** em terreno livre (volume, portões/vitrines, toldo, bombas e cobertura do posto com loja de conveniência e totem de preços), não uma placa na parede de outro prédio. Se não há terreno, cai na fachada de parede.
+- **Bairros:** as placas foram removidas do mundo. O nome aparece na tela ao entrar no bairro (estilo Vice City), `js/ui/driver-district-banner-r95.js`.
+- **Arma do Tanner:** `B` saca/guarda (LT no controle), disparo com botão esquerdo do mouse ou `U` (RT), `Z` recarrega (12 balas + 60 de reserva, recarga automática), cadência limitada, pistola na mão ou no coldre, braço levantado. Atirar na rua gera procurado; entrar em veículo ou local guarda a arma; dentro de locais não se saca.
+- **Sons:** tiro, recarga, saque/guardar, estalo sem munição, passos (rua/interior/corrida), sino da porta e zumbido de ambiente por tipo de local.
+- **Vozes dos pedestres:** fala ambiente, reações a tiro/buzina/batida e conversa com `Y` perto de um pedestre. Usa a voz do navegador (pt-BR quando disponível, tom/velocidade por pedestre) e **sempre mostra legenda**.
+- **Interiores:** rodapé, friso, luminárias e vigas; hospital com leitos, cortinas, monitores, recepção com cadeiras, raio-X e macas; delegacia com **cadeia (3 celas)**, beliches, quadro de procurados e mesas. Trabalho de policial na delegacia: "Policial: perseguição".
+
+**Limites:** vozes dependem do navegador (sem vozes instaladas só há legenda); sem teste em hardware real/controle físico; jogador ainda não prende o suspeito na cela.

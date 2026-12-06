@@ -84,6 +84,9 @@
                     typeof DriverEconomy!=='undefined'?new DriverOpenWorld(this):null;
                 // CP12: mapa ampliável (Tab / botão 🗺).
                 this.worldMap=typeof DriverWorldMap!=='undefined'?new DriverWorldMap(this):null;
+                this.pedVoicesR95=typeof DriverPedestrianVoicesR95!=='undefined'?new DriverPedestrianVoicesR95(this):null;
+                this.districtBannerR95=typeof DriverDistrictBannerR95!=='undefined'?new DriverDistrictBannerR95(this):null;
+                this.weaponR95=typeof DriverTannerWeaponR95!=='undefined'?new DriverTannerWeaponR95(this):null;
                 this.hudR92=typeof DriverHudR92!=='undefined'?new DriverHudR92(this):null;
                 this.gamepad=typeof DriverGamepad!=='undefined'?new DriverGamepad(this):null;
                 this.garagePanelOpen=false;
@@ -1192,6 +1195,9 @@
                     DriverChicagoVerticalInteriorsR84.enter(this.city,place);
                 if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
                     DriverPlaceInteriorsR94.enter(this.city,place);
+                this.weaponR95?.holster(true);
+                this.audio?.playShopBell?.();
+                this.audio?.setRoomTone?.(place.kind||null);
                 this.tanner.setPosition(place.inside.x,0,place.inside.z-6,0);
                 this.cameraRig.lastMode=-1;this.cameraRig.focus=null;
                 document.getElementById('player-state-badge').textContent=
@@ -1224,6 +1230,8 @@
                     DriverChicagoVerticalInteriorsR84.leave(this.city,place);
                 if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
                     DriverPlaceInteriorsR94.leave(this.city,place);
+                this.audio?.setRoomTone?.(null);
+                this.audio?.playShopBell?.();
                 this.interiorPlace=null;
                 if(place.r94&&place.outPos)
                     this.tanner.setPosition(place.outPos.x,0,place.outPos.z,
@@ -3464,6 +3472,10 @@
                     if((code==='KeyE'||code==='Enter')&&!e.repeat)
                         this.toggleVehicleEnterExit();
                     if(code==='KeyF'&&!e.repeat)this.saveAtHome();
+                    if(code==='KeyB'&&!e.repeat)this.weaponR95?.toggle();
+                    if(code==='KeyY'&&!e.repeat)this.pedVoicesR95?.talk();
+                    if(code==='KeyZ'&&!e.repeat)this.weaponR95?.reload();
+                    if(code==='KeyU')this.input.fire=true;
                     if (code === 'KeyV') this.cameraMode = (this.cameraMode + 1) % 3;
                     if (code === 'KeyQ') this.lookBackActive = true;
                     if (code === 'KeyN') this.cycleWeather();
@@ -3518,7 +3530,10 @@
                     if (code === 'Space') this.input.handbrake = false;
                     if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyC') this.input.sprint = false;
                     if (code === 'KeyQ') this.lookBackActive = false;
+                    if (code === 'KeyU') this.input.fire = false;
                 });
+                this.canvas.addEventListener('mousedown',e=>{if(e.button===0&&this.mode==='on_foot'&&this.weaponR95?.drawn){this.audio.init();this.input.fire=true;}});
+                window.addEventListener('mouseup',e=>{if(e.button===0)this.input.fire=false;});
 
                 // Botões de UI
                 const skyButton=document.getElementById('btn-look-sky');
@@ -3790,6 +3805,8 @@
                     } else {
                         this.tanner.update(dt, this.input, this.city);
                     }
+                    this.weaponR95?.update(dt);
+                    this.pedVoicesR95?.update(dt);
                 }
 
                 // O carro do estádio nasce depois do carregamento progressivo.
@@ -3853,6 +3870,7 @@
                 this.updateFelonyAndMissions(dt);
                 this.openWorld?.update(dt);
                 this.hudR92?.update(performance.now());
+                this.districtBannerR95?.update(performance.now());
                 this.updateCamera(dt);
                 if(this.dayNight)this.dayNight.update(dt);
                 if(this.roadLightFx)this.roadLightFx.update(dt);

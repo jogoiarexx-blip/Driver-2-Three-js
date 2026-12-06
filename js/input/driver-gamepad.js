@@ -14,6 +14,8 @@ class DriverGamepad {
         1:'Space',     // B / O: freio de mão (segura)
         2:'ShiftLeft', // X / quadrado: burnout / correr (segura)
         3:'KeyE',      // Y / triângulo: entrar/sair do veículo
+        6:'KeyB',      // LT / L2: sacar/guardar a arma (a pé)
+        7:'KeyU',      // RT / R2: atirar (segura)
         4:'KeyQ',      // LB / L1: olhar para trás (segura)
         5:'KeyH',      // RB / R1: buzina/sirene (segura)
         8:'Tab',       // Select: mapa
@@ -25,7 +27,7 @@ class DriverGamepad {
         14:'KeyT',     // D-pad esquerda: navegação para casa
         15:'KeyF'      // D-pad direita: salvar em casa
     };
-    static HOLD = new Set(['Space','ShiftLeft','KeyQ','KeyH']);
+    static HOLD = new Set(['Space','ShiftLeft','KeyQ','KeyH','KeyU']);
 
     static deadzone(v,dz=DriverGamepad.DEADZONE){
         const a=Math.abs(v);

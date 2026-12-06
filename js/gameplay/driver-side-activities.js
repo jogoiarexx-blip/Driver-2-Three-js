@@ -34,7 +34,7 @@ class DriverSideActivities {
             base:160,perMeter:1.2},
         vip:{label:'Motorista particular',icon:'🎩',desc:'Leve um VIP com conforto: sem batidas, sem excesso.',need:'limo',difficulty:2,
             base:260,perMeter:1.3},
-        perseguicao:{label:'Perseguição',icon:'🚨',desc:'Intercepte o carro suspeito e danifique-o.',need:'car',difficulty:3,
+        perseguicao:{label:'Policial: perseguição',icon:'🚨',desc:'Trabalhe como policial: intercepte o carro do suspeito e force-o a parar.',need:'car',difficulty:3,
             base:320,perMeter:0},
         fuga:{label:'Fuga',icon:'💨',desc:'Você está sendo procurado: despiste a polícia.',need:'car',difficulty:3,
             base:350,perMeter:0},

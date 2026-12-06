@@ -43,33 +43,22 @@ class DriverChicagoNeighborhoods {
         ctx.fillText(text,266,63,470);
         const texture=new THREE.CanvasTexture(canvas);
         texture.needsUpdate=true;
-        const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
-            map:texture,transparent:true,depthWrite:false
-        }));
-        sprite.name='chicago-sign-'+text.toLowerCase().replace(/[^a-z0-9]+/g,'-');
-        sprite.scale.set(15.5,3.6,1);
-        sprite.userData.chicagoVisualOnly=true;
-        return sprite;
+        // R95: placa fixa (plano), não billboard flutuante.
+        const plane=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+            new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,
+                side:THREE.DoubleSide}));
+        plane.name='chicago-sign-'+text.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+        plane.scale.set(15.5,3.6,1);
+        plane.userData.chicagoVisualOnly=true;
+        return plane;
     }
 
+    /**
+     * R95: os bairros não têm mais placas no mundo. O nome aparece na tela ao
+     * entrar no bairro (js/ui/driver-district-banner-r95.js), estilo Vice City.
+     */
     static buildMarkers(root) {
-        const parts=[];
-        let labels=0;
-        for(const d of this.DISTRICTS) {
-            // No canto da quadra: placa baixa de bairro, não um farol
-            // colorido de 14 m no centro da avenida.
-            const x=d.x+18,z=d.z+18;
-            parts.push([x,2.4,z,.17,4.7,.17,0x637475,false]);
-            parts.push([x,4.85,z,3.2,.13,.32,0xb2b9b4,false]);
-            const label=this.label(d.name,d.color);
-            if(label){
-                label.position.set(x,5.25,z);
-                root.add(label);
-                labels++;
-            }
-        }
-        DriverSpecialStructures.pack(root,parts,'chicago-neighborhood-beacons');
-        return labels;
+        return 0;
     }
 
     static buildRiverEdges(city,root) {

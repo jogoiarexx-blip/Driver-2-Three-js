@@ -1728,6 +1728,9 @@
                 const shell=new THREE.Mesh(new THREE.BoxGeometry(34,15,33),
                     new THREE.MeshLambertMaterial({color:0x64748b}));
                 shell.position.set(cx,7.7,cz);this.cityGroup.add(shell);
+                shell.name='enterable-warehouse-shell';
+                if(typeof DriverBuildingFacadeR92!=='undefined')
+                    DriverBuildingFacadeR92.dress(shell,{style:'brick',tint:0x8a8f96,seed:1});
                 this.buildingBoxes.push({
                     minX:cx-17,maxX:cx+17,minZ:cz-16.5,maxZ:cz+16.5
                 });

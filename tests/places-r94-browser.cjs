@@ -33,7 +33,7 @@ const base=(process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/').replace(/\/?$/,
    out.propSigs=[...new Set(props.map(sig))].length;out.propCount=props.length;
    // Entrar por uma porta
    const pl=ow.places.find(p=>p.kind==='business'&&p.type==='hospital')||ow.places.find(p=>p.interior);
-   out.testPlace=pl.id;
+   out.testPlace=pl.id;out.modes=ow.places.map(p=>p.type+':'+(p.plan.lot?'lot':p.plan.mode)).join(' ');
    g.mode='on_foot';g.tanner.setVisible(true);
    g.tanner.setPosition(pl.out.x,c.getGroundHeightAt(pl.out.x,pl.out.z,0)||0,pl.out.z,0);
    ow.update(.2);

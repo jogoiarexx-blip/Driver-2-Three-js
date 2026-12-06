@@ -232,6 +232,83 @@
             }
 
             /** R92: porta de carro (abrir = estalo curto; fechar = batida grave). */
+            /** R95: ruído filtrado curto (tiro, passos, recarga). */
+            _noise(dur, {freq=1800, q=.8, type='lowpass', vol=.1, attack=.002, sweepTo=null, delay=0}={}) {
+                if (!this.initialized || !this.enabled || !this.ctx) return;
+                try {
+                    const t0=this.ctx.currentTime+delay, n=Math.max(1,Math.floor(this.ctx.sampleRate*dur));
+                    const buf=this.ctx.createBuffer(1,n,this.ctx.sampleRate), d=buf.getChannelData(0);
+                    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+                    const src=this.ctx.createBufferSource();src.buffer=buf;
+                    const f=this.ctx.createBiquadFilter();f.type=type;f.Q.value=q;
+                    f.frequency.setValueAtTime(freq,t0);
+                    if(sweepTo)f.frequency.exponentialRampToValueAtTime(sweepTo,t0+dur);
+                    const g=this.ctx.createGain();
+                    g.gain.setValueAtTime(0.0001,t0);
+                    g.gain.exponentialRampToValueAtTime(vol,t0+attack);
+                    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+                    src.connect(f);f.connect(g);g.connect(this.ctx.destination);
+                    src.start(t0);
+                } catch (e) {}
+            }
+            _tone(freq, dur, {type='sine', vol=.05, to=null, delay=0}={}) {
+                if (!this.initialized || !this.enabled || !this.ctx) return;
+                try {
+                    const t0=this.ctx.currentTime+delay;
+                    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+                    o.type=type;o.frequency.setValueAtTime(freq,t0);
+                    if(to)o.frequency.exponentialRampToValueAtTime(to,t0+dur);
+                    g.gain.setValueAtTime(vol,t0);
+                    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+                    o.connect(g);g.connect(this.ctx.destination);
+                    o.start(t0);o.stop(t0+dur+.02);
+                } catch (e) {}
+            }
+            playGunshot(indoor = false) {
+                this._noise(indoor?.32:.22,{freq:5200,sweepTo:300,vol:.28,q:.6});
+                this._tone(150,.16,{type:'sawtooth',vol:.14,to:40});
+                if(indoor)this._noise(.5,{freq:900,sweepTo:200,vol:.05,attack:.04});
+            }
+            playGunDryFire() { this._tone(1900,.025,{type:'square',vol:.04}); }
+            playGunDraw(holster = false) {
+                this._noise(.09,{freq:holster?900:1500,type:'bandpass',vol:.05});
+                this._tone(holster?220:340,.07,{type:'square',vol:.035,delay:.07});
+            }
+            playGunReload() {
+                this._tone(520,.04,{type:'square',vol:.04});
+                this._noise(.07,{freq:2600,type:'highpass',vol:.04});
+                this._tone(300,.05,{type:'square',vol:.05,delay:.55});
+                this._noise(.08,{freq:1800,type:'bandpass',vol:.05,delay:.55});
+            }
+            playGunHit() { this._noise(.07,{freq:3000,type:'highpass',vol:.06}); }
+            playFootstep(surface = 'concrete', sprint = false) {
+                const k=sprint?1.25:1;
+                if(surface==='indoor')this._noise(.07,{freq:700*k,type:'lowpass',vol:.05,q:.3});
+                else if(surface==='grass')this._noise(.09,{freq:900,type:'bandpass',vol:.035});
+                else this._noise(.06,{freq:1300*k,type:'bandpass',vol:.045,q:1.2});
+            }
+            playShopBell() {
+                this._tone(1320,.35,{vol:.05});
+                this._tone(1760,.4,{vol:.04,delay:.12});
+            }
+            playService() { this._tone(880,.1,{type:'triangle',vol:.05}); this._tone(1320,.18,{type:'triangle',vol:.05,delay:.1}); }
+            /** Murmúrio ambiente do cômodo (liga ao entrar, desliga ao sair). */
+            setRoomTone(kind) {
+                if (!this.initialized || !this.enabled || !this.ctx) return;
+                try {
+                    if(this._room){try{this._room.o.stop();this._room.o2.stop()}catch(_){}this._room=null;}
+                    if(!kind)return;
+                    const base={hospital:96,delegacia:110,oficina:70,garagem:70,clube:120,loja:100,restaurante:88}[kind]||80;
+                    const t0=this.ctx.currentTime;
+                    const o=this.ctx.createOscillator(),o2=this.ctx.createOscillator(),g=this.ctx.createGain();
+                    o.type='sine';o.frequency.value=base;o2.type='sine';o2.frequency.value=base*1.5;
+                    g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(.012,t0+.8);
+                    o.connect(g);o2.connect(g);g.connect(this.ctx.destination);
+                    o.start();o2.start();
+                    this._room={o,o2,g};
+                } catch (e) {}
+            }
+
             playDoor(closing = false) {
                 if (!this.initialized || !this.enabled || !this.ctx) return;
                 try {
