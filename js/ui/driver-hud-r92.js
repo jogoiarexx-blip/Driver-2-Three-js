@@ -145,7 +145,13 @@ class DriverHudR92 {
     }
     buildMissionPanel(){
         const panel=document.getElementById('hud-player-panel');
-        if(!panel||document.getElementById('hud-r99-mission'))return;
+        if(!panel)return;
+        const existing=document.getElementById('hud-r99-mission');
+        if(existing){
+            this.missionPanel=existing;
+            this.missionNodes=['kind','title','metric','detail'].map(k=>document.getElementById('hud-r99-'+k));
+            return;
+        }
         const card=document.createElement('details');
         card.id='hud-r99-mission';
         card.innerHTML='<summary><span class="r99-target" aria-hidden="true">◎</span><span class="r99-heading"><span id="hud-r99-kind">MISSÕES</span><strong id="hud-r99-title">Passeio livre</strong></span><span id="hud-r99-metric"></span><span class="r99-chevron" aria-hidden="true"></span></summary><div id="hud-r99-detail"></div>';
