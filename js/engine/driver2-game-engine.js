@@ -3033,10 +3033,10 @@
                 const h = this.radarCanvas.height;
                 const cx = w / 2;
                 const cy = h / 2;
-                const scale = this.radarWide ? 0.16 : 0.52;
+                const scale = (this.radarWide ? 0.16 : 0.52) * w / 150;
 
                 ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = '#0f172a';
+                ctx.fillStyle = '#0b1725';
                 ctx.fillRect(0, 0, w, h);
 
                 const pos = this.getPlayerPosition();
@@ -3099,7 +3099,7 @@
                         pos,scale,w,h);
 
                 // Prédios no radar
-                ctx.fillStyle = '#334155';
+                ctx.fillStyle = '#25394c';
                 for (const b of this.city.buildingBoxes) {
                     if (b.minX > 1000 || b.maxX < -1000) continue;
                     if (b.maxX < pos.x-w/scale || b.minX > pos.x+w/scale ||
@@ -3152,9 +3152,11 @@
                     const mx=(starter.x-pos.x)*scale;
                     const mz=-(starter.z-pos.z)*scale;
                     // Trajeto até a próxima missão, sem poluir o radar.
-                    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(mx,mz);
-                    ctx.strokeStyle='#eab308';ctx.lineWidth=1.8;
-                    ctx.setLineDash([3,5]);ctx.stroke();ctx.setLineDash([]);
+                    // GPS R100: rota real quando disponível; tracejado indica linha direta.
+                    if(!this.openWorld?.navTarget?.()&&!this.navigationHome&&!this.landmarkNavigationR56?.target){
+                        const path=this.hudR92?.campaignRoute(pos,starter,performance.now());
+                        if(typeof DriverHudR92!=='undefined')DriverHudR92.drawGpsRoute(ctx,pos,scale,starter,path);
+                    }
                     ctx.beginPath();ctx.arc(mx,mz,7,0,Math.PI*2);
                     ctx.fillStyle='#1e293b';ctx.fill();
                     ctx.strokeStyle='#fbbf24';ctx.lineWidth=2;ctx.stroke();
@@ -3269,10 +3271,12 @@
                 // Seta central do Jogador (Tanner)
                 ctx.fillStyle = '#fbbf24';
                 ctx.beginPath();
-                ctx.moveTo(cx, cy - 6);
-                ctx.lineTo(cx - 5, cy + 5);
-                ctx.lineTo(cx + 5, cy + 5);
+                ctx.moveTo(cx, cy - 9);
+                ctx.lineTo(cx - 7, cy + 7);
+                ctx.lineTo(cx, cy + 4);
+                ctx.lineTo(cx + 7, cy + 7);
                 ctx.closePath();
+                ctx.strokeStyle='#091522';ctx.lineWidth=2;ctx.stroke();
                 ctx.fill();
             }
 

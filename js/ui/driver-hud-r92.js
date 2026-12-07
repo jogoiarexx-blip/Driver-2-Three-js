@@ -34,7 +34,7 @@ class DriverHudR92 {
     constructor(game){
         this.game=game;this.last=0;this.lastInput='keyboard';
         if(typeof document==='undefined')return;
-        this.injectStyle();this.build();this.buildMissionPanel();
+        this.injectStyle();this.build();this.buildMissionPanel();this.bindInstruments();
         window.addEventListener('keydown',e=>{if(e.isTrusted!==false&&!e.__pad)this.lastInput='keyboard'},true);
         window.addEventListener('gamepadconnected',()=>{this.lastInput='gamepad'});
         // Botões do controle emitem KeyboardEvent sintético; detecta por leitura direta.
@@ -187,6 +187,84 @@ class DriverHudR92 {
         const values=[view.kind,view.title,view.metric,view.detail];
         this.missionNodes.forEach((el,i)=>{if(el&&el.textContent!==values[i])el.textContent=values[i]});
     }
+    bindInstruments(){
+        const btn=document.getElementById('gps-r100-open');
+        if(btn&&!btn.dataset.bound){
+            btn.dataset.bound='1';
+            btn.addEventListener('click',()=>document.getElementById('d2-map-btn')?.click());
+        }
+    }
+    static fuelView(state,max=100){
+        if(!state||!Number.isFinite(state.fuel)||!(max>0))return {pct:0,label:'—',low:false};
+        if(state.settings?.fuelEnabled===false)return {pct:100,label:'CLÁSSICO',low:false};
+        const pct=Math.max(0,Math.min(100,Math.round(state.fuel/max*100)));
+        return {pct,label:pct+'%',low:pct<=12};
+    }
+    static pathMeters(pos,path){
+        let d=0,p=pos;
+        for(const n of path||[]){d+=Math.hypot(n.x-p.x,n.z-p.z);p=n}
+        return d;
+    }
+    campaignRoute(pos,target,now){
+        const g=this.game,city=g.city;
+        if(!city||!target||!pos||typeof DriverPursuitNavigation==='undefined')return null;
+        const key=[g.currentCityKey,Math.round(target.x),Math.round(target.z),!!city.bridgeRaised].join(':');
+        const old=this._campaignRoute;
+        if(old&&old.city===city&&old.key===key){
+            if(now-old.at<2200)return old.path;
+            if(Math.hypot(pos.x-old.x,pos.z-old.z)<35&&now-old.at<10000)return old.path;
+        }
+        let path=null;
+        try{path=DriverPursuitNavigation.plan(city,pos,target)}catch(_){}
+        this._campaignRoute={city,key,at:now,x:pos.x,z:pos.z,path};
+        return path;
+    }
+    static drawGpsRoute(ctx,pos,scale,target,path){
+        if(!target)return;
+        const points=path?.length?path:[target];
+        ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+        ctx.setLineDash(path?.length?[]:[3,5]);
+        ctx.beginPath();ctx.moveTo(0,0);
+        for(const n of points)ctx.lineTo((n.x-pos.x)*scale,-(n.z-pos.z)*scale);
+        ctx.strokeStyle='#07111c';ctx.lineWidth=5.5;ctx.stroke();
+        ctx.strokeStyle='#fbbf24';ctx.lineWidth=3;ctx.stroke();
+        ctx.restore();
+    }
+    updateInstruments(pos,live,now){
+        const g=this.game,ow=g.openWorld;
+        const fuel=DriverHudR92.fuelView(ow?.economy?.state,typeof DriverEconomy!=='undefined'?DriverEconomy.FUEL_MAX:100);
+        const box=document.getElementById('r100-fuel'),fill=document.getElementById('r100-fuel-fill'),value=document.getElementById('r100-fuel-value');
+        if(fill&&fill.style.width!==fuel.pct+'%')fill.style.width=fuel.pct+'%';
+        if(value&&value.textContent!==fuel.label)value.textContent=fuel.label;
+        if(box)box.classList.toggle('low',fuel.low);
+        const north=document.getElementById('gps-r100-north');
+        if(north&&pos){const a=Number(pos.heading)||0;north.style.transform='rotate('+a+'rad)';north.firstElementChild.style.transform='rotate('+(-a)+'rad)'}
+        let target=null,path=null;
+        if(live&&pos&&!g.interiorPlace){
+            const owTarget=ow?.navTarget?.();
+            if(owTarget&&(ow.filters?.trabalhos||!ow.job)){target=owTarget;path=ow.route?.path}
+            else if(g.landmarkNavigationR56?.target&&g.landmarkNavigationR56?.path?.length){
+                path=g.landmarkNavigationR56.path;target={...path[path.length-1],label:'Destino turístico'};
+            }else if(g.navigationHome){target={...g.city.safeHouseZone,label:'Casa de Tanner'}}
+            else{
+                const pending=document.getElementById('driver-mission-start-status');
+                const starter=g.city?.missionStart;
+                if(!g.missionActive&&starter&&pending&&!pending.classList.contains('hidden')){
+                    target={x:starter.x,z:starter.z,label:'Próxima missão'};
+                    path=this.campaignRoute(pos,target,now);
+                }else if(g.missionActive){target=this.objective();path=null}
+            }
+        }
+        const caption=document.getElementById('gps-r100-caption');
+        if(caption)caption.classList.toggle('hidden',!target);
+        if(target&&pos){
+            const distance=DriverHudR92.format(path?.length?DriverHudR92.pathMeters(pos,path):Math.hypot(target.x-pos.x,target.z-pos.z));
+            const d=document.getElementById('gps-r100-distance'),n=document.getElementById('gps-r100-destination');
+            if(d&&d.textContent!==distance)d.textContent=distance;
+            const label=(target.label||'Destino')+(path?.length?'':' · direto');
+            if(n&&n.textContent!==label)n.textContent=label;
+        }
+    }
     objective(){
         const g=this.game,pos=g.getPlayerPosition?.();
         if(!pos)return null;
@@ -218,6 +296,7 @@ class DriverHudR92 {
             this.compass.classList.add('on');
         }else this.compass.classList.remove('on');
         this.updateMissionPanel(obj&&pos?DriverHudR92.format(Math.hypot(obj.x-pos.x,obj.z-pos.z)):'');
+        this.updateInstruments(pos,live,now);
         // ---- dicas
         const set=DriverHudR92.GLYPHS[this.lastInput]||DriverHudR92.GLYPHS.keyboard;
         const driving=g.mode==='driving';

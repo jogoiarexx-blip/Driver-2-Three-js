@@ -27,3 +27,19 @@ test('R99 missão ativa mantém cronômetro no resumo e prioriza a missão atual
 test('R99 passeio livre não inventa missão ou distância',()=>{
     const v=H.missionView({distance:'20 m'});assert.equal(v.title,'Passeio livre');assert.equal(v.metric,'');
 });
+
+test('R100 combustível acompanha economia, inclusive modo clássico',()=>{
+    assert.deepEqual(H.fuelView({fuel:78,settings:{fuelEnabled:true}}),{pct:78,label:'78%',low:false});
+    assert.deepEqual(H.fuelView({fuel:5,settings:{fuelEnabled:true}}),{pct:5,label:'5%',low:true});
+    assert.equal(H.fuelView({fuel:5,settings:{fuelEnabled:false}}).label,'CLÁSSICO');
+    assert.equal(H.fuelView(null).label,'—');
+});
+test('R100 GPS calcula distância ao longo das ruas',()=>{
+    assert.equal(H.pathMeters({x:0,z:0},[{x:30,z:0},{x:30,z:40}]),70);
+});
+test('R100 GPS diferencia caminho validado de linha direta',()=>{
+    const dashes=[],ctx={save(){},restore(){},setLineDash(v){dashes.push(v)},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+    H.drawGpsRoute(ctx,{x:0,z:0},1,{x:20,z:20},[{x:20,z:0},{x:20,z:20}]);
+    H.drawGpsRoute(ctx,{x:0,z:0},1,{x:20,z:20},null);
+    assert.deepEqual(dashes,[[],[3,5]]);
+});

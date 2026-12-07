@@ -1291,23 +1291,28 @@ class DriverOpenWorld {
                 ctx.fillStyle=this.economy.owns(p.id)?'#34d399':'#e2e8f0';
                 label('$',x,z+4);
             }else{
-                ctx.fillStyle=DriverOpenWorld.BUSINESS[p.type].radar;
-                ctx.beginPath();ctx.arc(x,z,4,0,Math.PI*2);ctx.fill();
+                const business=DriverOpenWorld.BUSINESS[p.type];
+                ctx.fillStyle='#091522';ctx.beginPath();ctx.arc(x,z,5.5,0,Math.PI*2);ctx.fill();
+                ctx.strokeStyle=business.radar;ctx.lineWidth=1.5;ctx.stroke();
+                ctx.fillStyle=business.radar;ctx.font='bold 9px sans-serif';
+                label(({oficina:'W',posto:'F',loja:'C',restaurante:'R',hospital:'+',delegacia:'P',taxi:'T',concessionaria:'V',transportadora:'E',clube:'★'})[p.type]||'•',x,z+3);
+                ctx.font='bold 13px sans-serif';
             }
         }
         const t=this.navTarget();
         if(t&&(this.filters.trabalhos||!this.job)){
             const x=(t.x-pos.x)*scale,z=-(t.z-pos.z)*scale;
-            const color=this.job?'#facc15':'#38bdf8';
-            ctx.strokeStyle=color;ctx.lineWidth=3;
-            ctx.beginPath();ctx.moveTo(0,0);
-            if(this.route?.path){
-                ctx.setLineDash([]);
-                for(const n of this.route.path)
-                    ctx.lineTo((n.x-pos.x)*scale,-(n.z-pos.z)*scale);
-            }else{ctx.setLineDash([5,5]);ctx.lineTo(x,z);}
-            ctx.stroke();ctx.setLineDash([]);
-            ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,z,6,0,Math.PI*2);ctx.fill();
+            const color='#fbbf24';
+            if(typeof DriverHudR92!=='undefined')DriverHudR92.drawGpsRoute(ctx,pos,scale,t,this.route?.path);
+            else{
+                ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,0);
+                if(this.route?.path)for(const n of this.route.path)ctx.lineTo((n.x-pos.x)*scale,-(n.z-pos.z)*scale);
+                else{ctx.setLineDash([5,5]);ctx.lineTo(x,z)}
+                ctx.stroke();ctx.setLineDash([]);
+            }
+            ctx.fillStyle='#0b1725';ctx.beginPath();ctx.arc(x,z,7,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+            ctx.beginPath();ctx.arc(x,z,2.5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
         }
         // Colecionáveis só aparecem no radar quando muito próximos (pista).
         if(this.filters.secretos)for(const c of this.collectibles||[]){
