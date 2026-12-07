@@ -194,6 +194,7 @@
                 this.chicagoR43BlockLoop=null;
                 this.chicagoPS1StreetNetwork=null;
                 this.chicagoSourceGround=null;
+                this.chicagoOuterStreets=null;
                 this.chicagoReferenceNorthStem=null;
                 this.chicagoReferenceNorthContinuation=null;
                 this.chicagoReferenceNorthBranch=null;
@@ -701,6 +702,8 @@
                     // links after existing R4/R6, all riverbanks and bridges.
                     if(typeof DriverChicagoGooseIndustrialR81!=='undefined')
                         DriverChicagoGooseIndustrialR81.build(this);
+                    if(typeof DriverChicagoOuterStreets!=='undefined')
+                        DriverChicagoOuterStreets.build(this);
                 }
                 if(this.preset.id==='rio' &&
                     typeof DriverRioOverhaul!=='undefined')

@@ -36,7 +36,9 @@ class DriverWorldMap {
     /** Classificação de um ponto do mundo para a base do mapa. */
     static classify(city,x,z){
         if(city.isWaterAt?.(x,z))return 'water';
-        const lane=typeof DriverRoadGeometry!=='undefined'?
+        const lane=z>420&&city.chicagoOuterStreets?
+            DriverChicagoOuterStreets.contains(city,x,z):
+            typeof DriverRoadGeometry!=='undefined'?
             DriverRoadGeometry.inDrivingLane(x,z,0):
             (Math.abs(x-Math.round(x/80)*80)<7||Math.abs(z-Math.round(z/80)*80)<7);
         const blocked=city.isPointBlocked?.(x,z,.4,.3);
@@ -207,6 +209,7 @@ class DriverWorldMap {
         ow.updateRoute();this.draw();
     }
     static snapToRoad(city,x,z){
+        if(z>420&&city.chicagoOuterStreets)return DriverChicagoOuterStreets.snap(city,x,z);
         const STEP=80,cx=Math.round(x/STEP)*STEP,cz=Math.round(z/STEP)*STEP;
         // Projeção na rua N-S ou L-O mais próxima; testa faixa livre/seca.
         const options=[{x:cx+4,z},{x:cx-4,z},{x,z:cz+4},{x,z:cz-4}]

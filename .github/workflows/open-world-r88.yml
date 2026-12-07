@@ -21,6 +21,8 @@ on:
       - 'tests/police-race-*r90*.cjs'
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
+      - 'js/world/chicago-outer-streets.js'
+      - 'tests/chicago-outer-streets-browser.cjs'
       - 'tests/city-identity-r91*.cjs'
       - 'js/input/driver-gamepad.js'
       - 'tests/gamepad-r92*.cjs'
@@ -62,6 +64,8 @@ on:
       - 'tests/police-race-*r90*.cjs'
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
+      - 'js/world/chicago-outer-streets.js'
+      - 'tests/chicago-outer-streets-browser.cjs'
       - 'tests/city-identity-r91*.cjs'
       - 'js/input/driver-gamepad.js'
       - 'tests/gamepad-r92*.cjs'
@@ -172,6 +176,11 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/campaign-r96-browser.cjs
+      - name: Chicago outer streets, route and vehicle physics in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/chicago-outer-streets-browser.cjs
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

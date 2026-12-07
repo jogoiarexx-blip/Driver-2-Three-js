@@ -20,6 +20,13 @@ class DriverPursuitNavigation {
     }
     static clear(city,a,b){
         if(!a||!b||this.closedDrawbridge(city,a,b))return false;
+        if(city.chicagoOuterStreets&&Math.max(a.z,b.z)>420){
+            const samples=Math.max(1,Math.ceil(this.distance(a,b)/3));
+            for(let i=0;i<=samples;i++){
+                const t=i/samples,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+                if(z>420&&!DriverChicagoOuterStreets.contains(city,x,z))return false;
+            }
+        }
         if(typeof DriverRoadGeometry!=='undefined')
             return DriverRoadGeometry.segmentDrivable(
                 city,a.x,a.z,b.x,b.z,1.45);
@@ -36,6 +43,10 @@ class DriverPursuitNavigation {
         if(!a||!b||this.distance(a,b)>this.STEP+.01||
             this.closedDrawbridge(city,a,b))return false;
         if(a.x!==b.x&&a.z!==b.z)return false;
+        if(city.chicagoOuterStreets&&Math.max(a.z,b.z)>420){
+            const key=DriverChicagoOuterStreets.edgeKey(a,b);
+            if(!city.chicagoOuterStreets.edges.has(key))return false;
+        }
         const axis=a.x===b.x?'z':'x';
         const sign=axis==='z'?Math.sign(b.z-a.z):Math.sign(b.x-a.x);
         if(!sign)return false;
@@ -59,7 +70,10 @@ class DriverPursuitNavigation {
         const wb=city.worldBounds;
         const wide=!!wb&&city.preset?.id==='chicago'&&[from,goal].some(p=>
             Math.abs(p.x)>limit||Math.abs(p.z)>limit);
-        const B=wide?{minX:wb.minX+40,maxX:wb.maxX-40,minZ:wb.minZ+40,maxZ:wb.maxZ-40}:
+        const minAxis=n=>Math.ceil((n+20)/this.STEP)*this.STEP;
+        const maxAxis=n=>Math.floor((n-20)/this.STEP)*this.STEP;
+        const B=wide?{minX:minAxis(wb.minX),maxX:maxAxis(wb.maxX),
+            minZ:minAxis(wb.minZ),maxZ:maxAxis(wb.maxZ)}:
             {minX:-limit,maxX:limit,minZ:-limit,maxZ:limit};
         const cx=v=>Math.max(B.minX,Math.min(B.maxX,this.nearest(v)));
         const cz=v=>Math.max(B.minZ,Math.min(B.maxZ,this.nearest(v)));
