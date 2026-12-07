@@ -34,7 +34,7 @@ class DriverHudR92 {
     constructor(game){
         this.game=game;this.last=0;this.lastInput='keyboard';
         if(typeof document==='undefined')return;
-        this.injectStyle();this.build();
+        this.injectStyle();this.build();this.buildMissionPanel();
         window.addEventListener('keydown',e=>{if(e.isTrusted!==false&&!e.__pad)this.lastInput='keyboard'},true);
         window.addEventListener('gamepadconnected',()=>{this.lastInput='gamepad'});
         // Botões do controle emitem KeyboardEvent sintético; detecta por leitura direta.
@@ -73,7 +73,51 @@ class DriverHudR92 {
 #hud-player-panel{border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 #hud-player-panel .driver-bar-bg{height:10px!important;border-radius:6px}
 @media (max-width:640px){#hud-r92-hints{display:none}#hud-r92-compass{bottom:150px}#hud-r92-alert{bottom:190px}}
-@media (pointer:coarse){#hud-r92-hints{display:none}#hud-r92-compass{bottom:150px}#hud-r92-alert{bottom:190px}}`;
+@media (pointer:coarse){#hud-r92-hints{display:none}#hud-r92-compass{bottom:150px}#hud-r92-alert{bottom:190px}}
+
+/* R99 — HUD premium, sem recursos GPU adicionais */
+#hud-player-panel.hud-r99{width:clamp(250px,24vw,320px)!important;max-width:43vw!important;gap:6px!important;padding:10px!important;border:1px solid #438697!important;border-radius:14px!important;background:linear-gradient(155deg,rgba(8,21,31,.95),rgba(5,10,18,.91))!important;box-shadow:0 3px 14px #0007,inset 0 1px 0 #80c5d51c!important;backdrop-filter:none!important;max-height:calc(100vh - 180px);max-height:calc(100dvh - 180px);overflow:auto;scrollbar-width:thin}
+#hud-player-panel.hud-r99 #ow-hud{margin:0 0 2px;padding:5px 2px 7px;border:0;border-bottom:1px solid #334c5a;border-radius:0;background:none;box-shadow:none}
+#hud-player-panel.hud-r99 #ow-money{gap:6px;flex-wrap:wrap;text-shadow:none}
+#hud-player-panel.hud-r99 #ow-balance{font-size:clamp(20px,2vw,29px);color:#4ade80;letter-spacing:.02em}
+#hud-player-panel.hud-r99 #ow-wanted{letter-spacing:1px;color:#fbbf24!important}
+#hud-player-panel.hud-r99 .driver-bar-bg{height:7px!important;border:1px solid #58707e;border-radius:99px!important;padding:0}
+#hud-player-panel.hud-r99 #player-state-badge{border-color:#365667;background:#142631;color:#fde68a}
+#hud-player-panel.hud-r99 .r99-source{display:none!important}
+#hud-r99-mission{min-width:0;flex-shrink:0;border:1px solid #d4a73c;border-radius:10px;background:linear-gradient(120deg,#29241580,#0a1420);overflow:hidden;color:#f8fafc}
+#hud-r99-mission summary{display:flex;align-items:center;gap:7px;padding:8px;list-style:none;cursor:pointer;touch-action:manipulation;min-height:40px}
+#hud-r99-mission summary::-webkit-details-marker{display:none}
+#hud-r99-mission summary:focus-visible{outline:2px solid #67e8f9;outline-offset:-3px}
+#hud-r99-mission .r99-target{font-size:23px;line-height:1;color:#fbbf24}
+#hud-r99-mission .r99-heading{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+#hud-r99-kind{font:800 10px/1.1 'Chakra Petch',sans-serif;letter-spacing:.07em;color:#fbbf24}
+#hud-r99-title{font:700 13px/1.25 'Chakra Petch',sans-serif;overflow-wrap:anywhere}
+#hud-r99-metric{font:800 11px/1.2 Consolas,monospace;color:#fbbf24;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hud-r99-metric:empty{display:none}
+#hud-r99-mission .r99-chevron{width:7px;height:7px;border-right:2px solid #fbbf24;border-bottom:2px solid #fbbf24;transform:rotate(45deg);flex:none;margin:0 2px 3px}
+#hud-r99-mission[open] .r99-chevron{transform:rotate(225deg);margin-top:5px}
+#hud-r99-detail{border-top:1px solid #d4a73c44;padding:7px 9px 9px;color:#cbd5e1;font:600 11px/1.4 'Chakra Petch',sans-serif;overflow-wrap:anywhere;max-height:94px;overflow:auto}
+#hud-r99-detail:empty{display:none}
+#hud-player-panel.hud-r99 #btn-start-nearby-mission{border-radius:7px;min-height:34px}
+#hud-player-panel.hud-r99 #driver-hud-weather-controls{border-color:#334c5a;padding-top:5px;margin-top:0!important}
+#hud-player-panel.hud-r99 #driver-hud-weather-controls button{background:#142430;border-color:#385461;border-radius:5px}
+#radar-container{border-color:#72a6b9!important;box-shadow:0 0 0 1px #d4a73c,0 4px 14px #0008!important}
+#btn-main-menu,#d2-map-btn{border-radius:9px!important;border-color:#d4a73c!important;background:#0a1722ed!important;color:#f8fafc!important}
+#hud-r92-hints{gap:0;padding:3px 6px;border:1px solid #438697;border-radius:12px;background:#0a1722e8;box-shadow:0 3px 12px #0007}
+#hud-r92-hints:empty{display:none}
+#hud-r92-hints span{border:0;background:none;border-radius:0;padding:3px 9px}
+#hud-r92-hints span+span{border-left:1px solid #436474}
+#hud-r92-hints b{background:#172330;color:#fbbf24;border:1px solid #d4a73c}
+@media(max-width:767px),(max-height:520px){
+ #hud-player-panel.hud-r99{width:clamp(144px,42vw,215px)!important;max-width:48vw!important;padding:6px!important;gap:4px!important;max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px)}
+ #hud-player-panel.hud-r99 #ow-balance{font-size:19px}
+ #hud-r99-mission summary{padding:6px;gap:4px;min-height:38px}
+ #hud-r99-mission .r99-target{font-size:17px}
+ #hud-r99-title{font-size:11px}
+ #hud-r99-kind,#hud-r99-metric{font-size:9px}
+ #hud-r99-detail{font-size:10px;max-height:65px}
+}
+`;
         document.head.appendChild(s);
     }
     build(){
@@ -87,6 +131,55 @@ class DriverHudR92 {
         this.arrow=document.getElementById('hud-r92-arrow');
         this.dist=document.getElementById('hud-r92-dist');
         this.label=document.getElementById('hud-r92-label');
+    }
+    /** R99: presentation only; preserves the real mission state. */
+    static missionView({active=false,title='',timer='',progress='',objective='',guidance='',pending='',distance=''}={}){
+        const parts=pending.split(' • ').filter(Boolean);
+        const at=parts.findIndex(p=>/^\d+\s*m$/i.test(p));
+        const meters=at>=0?parts[at].replace(/\s*m$/i,' m'):'';
+        if(active)return {kind:'MISSÃO ATUAL',title:title||'Missão em andamento',metric:timer||distance,
+            detail:[progress,objective,guidance].filter(Boolean).join(' • ')};
+        if(parts.length)return {kind:'PRÓXIMA MISSÃO',title:(at>=0?parts.slice(0,at):parts).join(' • '),
+            metric:meters||distance,detail:at>=0?parts.slice(at+1).join(' • '):''};
+        return {kind:'MISSÕES',title:'Passeio livre',metric:'',detail:'Explore a cidade ou escolha uma missão no menu.'};
+    }
+    buildMissionPanel(){
+        const panel=document.getElementById('hud-player-panel');
+        if(!panel||document.getElementById('hud-r99-mission'))return;
+        const card=document.createElement('details');
+        card.id='hud-r99-mission';
+        card.innerHTML='<summary><span class="r99-target" aria-hidden="true">◎</span><span class="r99-heading"><span id="hud-r99-kind">MISSÕES</span><strong id="hud-r99-title">Passeio livre</strong></span><span id="hud-r99-metric"></span><span class="r99-chevron" aria-hidden="true"></span></summary><div id="hud-r99-detail"></div>';
+        const start=document.getElementById('btn-start-nearby-mission');
+        const weather=document.getElementById('driver-hud-weather-controls');
+        panel.insertBefore(card,weather||null);
+        if(start)card.after(start);
+        const pending=document.getElementById('driver-mission-start-status');
+        if(pending)pending.classList.add('r99-source');
+        panel.classList.add('hud-r99');
+        let saved=null;
+        try{saved=localStorage.getItem('driver-hud-r99-mission-open')}catch(_){}
+        const compact=typeof matchMedia==='function'&&matchMedia('(max-width: 767px), (max-height: 520px)').matches;
+        card.open=saved===null?!compact:saved==='1';
+        card.addEventListener('toggle',()=>{
+            try{localStorage.setItem('driver-hud-r99-mission-open',card.open?'1':'0')}catch(_){}
+        });
+        card.querySelector('summary').addEventListener('keydown',e=>{
+            if(e.key==='Enter'||e.key===' ')e.stopPropagation();
+        });
+        this.missionPanel=card;
+        this.missionNodes=['kind','title','metric','detail'].map(k=>document.getElementById('hud-r99-'+k));
+    }
+    updateMissionPanel(distance){
+        if(!this.missionPanel)return;
+        const read=(id,visible=false)=>{
+            const el=document.getElementById(id);
+            return el&&(!visible||!el.classList.contains('hidden'))?el.textContent.trim():'';
+        };
+        const view=DriverHudR92.missionView({active:!!this.game.missionActive,title:read('mission-title'),
+            timer:read('mission-timer',true),progress:read('mission-compact-progress'),objective:read('objective-banner'),
+            guidance:read('chicago-mission-guidance',true),pending:read('driver-mission-start-status',true),distance});
+        const values=[view.kind,view.title,view.metric,view.detail];
+        this.missionNodes.forEach((el,i)=>{if(el&&el.textContent!==values[i])el.textContent=values[i]});
     }
     objective(){
         const g=this.game,pos=g.getPlayerPosition?.();
@@ -118,6 +211,7 @@ class DriverHudR92 {
             this.label.textContent=obj.label||'';
             this.compass.classList.add('on');
         }else this.compass.classList.remove('on');
+        this.updateMissionPanel(obj&&pos?DriverHudR92.format(Math.hypot(obj.x-pos.x,obj.z-pos.z)):'');
         // ---- dicas
         const set=DriverHudR92.GLYPHS[this.lastInput]||DriverHudR92.GLYPHS.keyboard;
         const driving=g.mode==='driving';

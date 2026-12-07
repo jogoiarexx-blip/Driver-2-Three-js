@@ -16,3 +16,14 @@ test('distância e severidade',()=>{
     assert.equal(H.format(203),'205 m');assert.equal(H.format(1500),'1.5 km');
     assert.equal(H.severity(10),'ok');assert.equal(H.severity(60),'warn');assert.equal(H.severity(90),'crit');
 });
+
+test('R99 próxima missão separa título, distância e instrução',()=>{
+    assert.deepEqual(H.missionView({pending:'01 • SURVEILLANCE TIP OFF • Gold Coast • 166m • SIGA O NÚMERO NO RADAR'}),{kind:'PRÓXIMA MISSÃO',title:'01 • SURVEILLANCE TIP OFF • Gold Coast',metric:'166 m',detail:'SIGA O NÚMERO NO RADAR'});
+});
+test('R99 missão ativa mantém cronômetro no resumo e prioriza a missão atual',()=>{
+    const v=H.missionView({active:true,title:'Perseguição',timer:'00:45.00',progress:'ETAPA 1/3',objective:'Siga o carro',pending:'Outra missão • 30m'});
+    assert.equal(v.kind,'MISSÃO ATUAL');assert.equal(v.title,'Perseguição');assert.equal(v.metric,'00:45.00');assert.equal(v.detail,'ETAPA 1/3 • Siga o carro');
+});
+test('R99 passeio livre não inventa missão ou distância',()=>{
+    const v=H.missionView({distance:'20 m'});assert.equal(v.title,'Passeio livre');assert.equal(v.metric,'');
+});
