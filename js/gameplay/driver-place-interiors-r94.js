@@ -170,7 +170,7 @@ class DriverPlaceInteriorsR94 {
         }
         // Marca de atendimento no piso (anel luminoso).
         B(counter.x,.04,counter.z-1.5,1.8,.04,1.2,0xfacc15,false,true);
-        return {parts,solids,counter,floor:pal[0],wall:pal[1]};
+        return {kind:type,parts,solids,counter,floor:pal[0],wall:pal[1]};
     }
 
     /** Peças da casca (piso, paredes com vão da porta, teto). */
@@ -183,19 +183,11 @@ class DriverPlaceInteriorsR94 {
         p.push([-6.7,H/2,-10.8,10,H,.6,W,false]);p.push([6.7,H/2,-10.8,10,H,.6,W,false]);
         p.push([0,H-.3+.35,0,24,.35,22,0xf1f5f9,false]);
         p.push([0,5.4,-10.8,3.9,1.6,.6,W,false]);                    // verga acima da porta
-        // R95: acabamento — rodapé, friso, luminárias e vigas no teto.
-        const trim=0x1f2937;
-        p.push([0,.2,10.45,23.2,.4,.12,trim,false]);
-        p.push([-11.45,.2,0,.12,.4,21.2,trim,false]);p.push([11.45,.2,0,.12,.4,21.2,trim,false]);
-        p.push([-6.7,.2,-10.45,9.8,.4,.12,trim,false]);p.push([6.7,.2,-10.45,9.8,.4,.12,trim,false]);
-        p.push([0,3.1,10.45,23.2,.14,.1,0xe5e7eb,false]);
-        p.push([-11.45,3.1,0,.1,.14,21.2,0xe5e7eb,false]);p.push([11.45,3.1,0,.1,.14,21.2,0xe5e7eb,false]);
-        for(const x of [-6,0,6])for(const z of [-5,3]){
-            p.push([x,5.95,z,2.6,.1,.7,0xfffbe6,true]);                  // luminária
-        }
-        for(const x of [-8,-2,4,10])p.push([x-1,5.8,0,.3,.3,21.6,0xcbd5e1,false]);  // vigas
-        p.push([0,3.6,-10.35,1.8,.3,.12,0x22c55e,true]);             // placa SAÍDA
-        p.push([0,.06,-8.8,3.2,.06,2.2,0x16a34a,true]);              // faixa de saída
+        const trim=DriverInteriorFinishes.style(L.kind).trim;
+        p.push([0,.11,10.45,23.2,.22,.12,trim,false]);
+        p.push([-11.43,.11,0,.12,.22,21.2,trim,false]);p.push([11.43,.11,0,.12,.22,21.2,trim,false]);
+        p.push([-6.7,.11,-10.45,9.8,.22,.12,trim,false]);p.push([6.7,.11,-10.45,9.8,.22,.12,trim,false]);
+        p.push([0,.015,-8.8,3.2,.02,1.6,0x324c43,false]);           // capacho da saída
         return p;
     }
 
@@ -215,7 +207,9 @@ class DriverPlaceInteriorsR94 {
         return place.interior;
     }
     static unregisterAll(city){
-        if(Array.isArray(city?.interiors))city.interiors=city.interiors.filter(p=>!p.r94);
+        if(!Array.isArray(city?.interiors))return;
+        for(const room of city.interiors)if(room.r94)this.leave(city,room);
+        city.interiors=city.interiors.filter(room=>!room.r94);
     }
 
     // ----------------------------------------------------- carga sob demanda
@@ -227,12 +221,20 @@ class DriverPlaceInteriorsR94 {
         const sx=interior.inside.x,sz=interior.inside.z;
         const group=new THREE.Group();group.name='r94-interior-'+interior.id;
         group.userData.interiorLoadedOnlyWhenInside=true;
-        const abs=[...this.shell(L),...L.parts].map(p=>[sx+p[0],p[1],sz+p[2],p[3],p[4],p[5],p[6],p[7]]);
+        const finishes=DriverInteriorFinishes;
+        const style=finishes.style(interior.kind);
+        const abs=[...this.shell(L),...L.parts,...finishes.details(interior.kind)]
+            .map(([x,y,z,...dimensions])=>[sx+x,y,sz+z,...dimensions]);
         const meshes=typeof DriverSpecialStructures!=='undefined'?
             DriverSpecialStructures.pack(group,abs,'r94-room-'+interior.id):[];
-        // Luz própria do cômodo (curta) para não depender do sol da cidade.
-        const light=new THREE.PointLight(0xfff1d6,.55,32);
-        light.position.set(sx,5,sz);group.add(light);
+        finishes.addFloor(group,L,style,sx,sz);
+        for(const mesh of meshes){
+            if(mesh.material.isMeshLambertMaterial)mesh.material.color.setHex(0xd0d0d0);
+        }
+        finishes.addSigns(group,interior.name||L.counter.label,interior.kind,style,sx,sz);
+        finishes.addWheels(group,interior.kind,sx,sz);
+        const light=new THREE.PointLight(style.light,.52,25);
+        light.position.set(sx,4.85,sz);group.add(light);
         city.cityGroup.add(group);
         const boxes=L.solids.map(([x,z,w,d])=>({minX:sx+x-w/2,maxX:sx+x+w/2,
             minZ:sz+z-d/2,maxZ:sz+z+d/2,r94Furniture:interior.id}));
@@ -246,19 +248,28 @@ class DriverPlaceInteriorsR94 {
     }
     static leave(city,interior){
         if(!interior?.r94Loaded)return false;
-        if(interior.r94Group&&city?.cityGroup)city.cityGroup.remove(interior.r94Group);
-        const geos=new Set(),mats=new Set();
-        for(const m of interior.r94Meshes||[]){
-            if(m.geometry)geos.add(m.geometry);
-            if(m.material)for(const x of Array.isArray(m.material)?m.material:[m.material])mats.add(x);
-        }
-        geos.forEach(g=>g.dispose?.());mats.forEach(m=>m.dispose?.());
+        if(interior.r94Group)this.disposeGroup(interior.r94Group);
         if(interior.r94Boxes&&Array.isArray(city.buildingBoxes))
             city.buildingBoxes=city.buildingBoxes.filter(b=>!interior.r94Boxes.includes(b));
         if(city?._spatialCollisions)city._spatialCollisions.boxes=null;
         interior.r94Group=null;interior.r94Meshes=null;interior.r94Boxes=null;
         interior.r94Loaded=false;
         return true;
+    }
+    static disposeGroup(group){
+        group.parent?.remove(group);
+        const geometries=new Set(),materials=new Set(),textures=new Set();
+        group.traverse(object=>{
+            if(object.geometry)geometries.add(object.geometry);
+            for(const material of [object.material].flat()){
+                if(!material)continue;
+                materials.add(material);
+                if(material.map)textures.add(material.map);
+            }
+        });
+        for(const geometry of geometries)geometry.dispose();
+        for(const material of materials)material.dispose();
+        for(const texture of textures)texture.dispose();
     }
     /** Colisão dos cômodos R94: paredes + móveis. null = ponto não é de um cômodo R94. */
     static blocked(city,x,z,radius=.55){
@@ -275,9 +286,10 @@ class DriverPlaceInteriorsR94 {
         const g=ow.game,city=g.city;
         const room=(city?.interiors||[]).find(i=>i.r94&&i.kind==='delegacia');
         if(!room?.r94Loaded||!room.r94Group||typeof THREE==='undefined')return;
-        room.r94Group.children.filter(o=>o.name==='r94-prisoner').forEach(o=>{
-            room.r94Group.remove(o);});
         const n=Math.min(3,ow.jailed||0);
+        const prisoners=room.r94Group.children.filter(o=>o.name==='r94-prisoner');
+        if(prisoners.length===n)return;
+        for(const prisoner of prisoners)this.disposeGroup(prisoner);
         const cells=[-9.4,-5.4,-1.4],suits=[0xea580c,0xea580c,0xea580c];
         for(let i=0;i<n;i++){
             const grp=new THREE.Group();grp.name='r94-prisoner';

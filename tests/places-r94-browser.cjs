@@ -41,6 +41,14 @@ const base=(process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/').replace(/\/?$/,
    const doorway=c.interiorAt(pl.out.x,pl.out.z);out.doorway=!!doorway&&doorway.id===pl.id;
    g.enterInterior(doorway);
    out.inside=g.interiorPlace?.id===pl.id;out.loaded=!!g.interiorPlace.r94Loaded;
+   const room=g.interiorPlace.r94Group;
+   const floor=room.getObjectByName('interior-floor-finish');
+   const signs=room.getObjectByName('interior-wayfinding');
+   const textures=[floor?.material.map,signs?.material.map].filter(Boolean);
+   out.finishedRoom=textures.length===2&&textures.every(map=>map.isCanvasTexture);
+   out.roomDraws=room.children.filter(object=>object.isMesh).length;
+   out.disposedTextures=0;
+   for(const map of textures)map.addEventListener('dispose',()=>out.disposedTextures++);
    // andar até o balcão
    const ct=g.interiorPlace.counter;
    g.tanner.setPosition(ct.x,0,ct.z-1.2,0);ow.update(.2);
@@ -70,6 +78,9 @@ const base=(process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/').replace(/\/?$/,
   assert.equal(r.sprites,0,'sem sprites/placas flutuantes');
   assert.ok(r.propSigs>=Math.min(2,r.propCount),'imóveis diferentes entre si');
   assert.ok(r.doorway&&r.inside&&r.loaded,'porta leva ao interior');
+  assert.ok(r.finishedRoom,'piso texturizado e sinalização física');
+  assert.ok(r.roomDraws<=4,'acabamentos mantêm os desenhos agrupados');
+  assert.equal(r.disposedTextures,2,'as texturas são liberadas ao sair');
   assert.ok(r.nearCounter,'balcão atende');
   assert.ok(r.blockedWall,'parede sólida');
   assert.ok(r.left&&r.unloaded,'sair descarrega interior');
