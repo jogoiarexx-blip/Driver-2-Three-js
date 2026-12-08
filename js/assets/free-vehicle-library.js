@@ -63,7 +63,10 @@ class FreeVehicleAssets {
                         ()=>resolve(null));
                 }catch(_){resolve(null)}
             }).then(scene=>{
-                if(scene){this.policeTemplate=scene;this.policeStatus='github'}
+                if(scene){
+                    if(typeof GPUResourceUtils!=='undefined')GPUResourceUtils.compactMeshIndices(scene);
+                    this.policeTemplate=scene;this.policeStatus='github';
+                }
                 else{
                     this.policeStatus='missing';
                     this.policePromise=null;
@@ -181,6 +184,7 @@ class FreeVehicleAssets {
                     });
                 }
                 if(model){
+                    if(typeof GPUResourceUtils!=='undefined')GPUResourceUtils.compactMeshIndices(model);
                     this.userTemplate=model;
                     this.userModelSource='github';
                     this.userModelError='';
@@ -256,7 +260,8 @@ class FreeVehicleAssets {
         if(applied===false)return false;
         vehicle._userCustomModel=true;
         if(typeof DriverPoliceDoorRig!=='undefined')
-            DriverPoliceDoorRig.mount(vehicle,wrapped);
+            DriverPoliceDoorRig.mount(vehicle,wrapped,
+                template===this.userTemplate && this.userModelSource==='github');
         if(typeof DriverVehicleWheelRig!=='undefined')
             vehicle.wheelRig=DriverVehicleWheelRig.mount(vehicle,wrapped);
         this.importedCount++;

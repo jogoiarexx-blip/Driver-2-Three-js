@@ -5,6 +5,35 @@
          * ============================================================================
          */
         class DriverVehicle {
+            static lightGeometries = new Map();
+
+            static pairedLights(key, size, centers, material) {
+                let geometry = this.lightGeometries.get(key);
+                if (!geometry) {
+                    const bulb = new THREE.BoxGeometry(...size);
+                    const positions = bulb.attributes.position;
+                    const vertices = new Float32Array(positions.count * 3 * centers.length);
+                    const indices = new Uint16Array(bulb.index.count * centers.length);
+                    centers.forEach(([x, y, z], i) => {
+                        for (let v = 0; v < positions.count; v++) {
+                            const offset = (i * positions.count + v) * 3;
+                            vertices[offset] = positions.getX(v) + x;
+                            vertices[offset + 1] = positions.getY(v) + y;
+                            vertices[offset + 2] = positions.getZ(v) + z;
+                        }
+                        for (let j = 0; j < bulb.index.count; j++)
+                            indices[i * bulb.index.count + j] = bulb.index.getX(j) + i * positions.count;
+                    });
+                    geometry = new THREE.BufferGeometry();
+                    geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+                    this.lightGeometries.set(key, geometry);
+                }
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.userData.driverSharedGeometry = true;
+                return mesh;
+            }
+
             constructor(scene, config) {
                 this.scene = scene;
                 this.name = config.name || '1970 Muscle V8';
@@ -220,10 +249,6 @@
                 this.headlightMaterial = headlightMat;
                 this.tailMaterial = taillightMat;
                 this.lightsGroup = new THREE.Group();
-                const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), headlightMat);
-                hlLeft.position.set(-0.75, 0.78, 2.55);
-                const hlRight = hlLeft.clone();
-                hlRight.position.x = 0.75;
 
                 // Feixes luminosos de farol no chão (Cone translúcido estilo PS1 Noturno)
                 const beamGeo = new THREE.ConeGeometry(1.9, 9.5, 8, 1, true);
@@ -240,31 +265,21 @@
                 this.headlightBeams.visible = this.headlightsOn;
                 this.lightsGroup.add(this.headlightBeams);
 
-                const tlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 0.1), taillightMat);
-                tlLeft.position.set(-0.75, 0.78, -2.55);
-                const tlRight = tlLeft.clone();
-                tlRight.position.x = 0.75;
                 // Lanternas auxiliares independentes: ré e piscas.
                 // Funcionam também com um GLB customizado, pois lightsGroup
                 // é preservado ao substituir a carroceria.
                 const reverseMat=new THREE.MeshBasicMaterial({color:0x332d20});
                 this.reverseLightMaterial=reverseMat;
-                const revL=new THREE.Mesh(new THREE.BoxGeometry(.22,.14,.11),reverseMat);
-                revL.position.set(-.33,.78,-2.60);
-                const revR=revL.clone();revR.position.x=.33;
                 const leftBlink=new THREE.MeshBasicMaterial({color:0x59320d});
                 const rightBlink=new THREE.MeshBasicMaterial({color:0x59320d});
                 this.turnSignalMaterials={left:leftBlink,right:rightBlink};
-                for(const side of [-1,1]){
-                    const mat=side<0?leftBlink:rightBlink;
-                    for(const z of [-2.60,2.60]){
-                        const turn=new THREE.Mesh(
-                            new THREE.BoxGeometry(.20,.16,.12),mat);
-                        turn.position.set(side*.99,.77,z);
-                        this.lightsGroup.add(turn);
-                    }
-                }
-                this.lightsGroup.add(hlLeft, hlRight, tlLeft, tlRight,revL,revR);
+                this.lightsGroup.add(
+                    DriverVehicle.pairedLights('left', [.20,.16,.12], [[-.99,.77,-2.60],[-.99,.77,2.60]], leftBlink),
+                    DriverVehicle.pairedLights('right', [.20,.16,.12], [[.99,.77,-2.60],[.99,.77,2.60]], rightBlink),
+                    DriverVehicle.pairedLights('front', [.4,.2,.1], [[-.75,.78,2.55],[.75,.78,2.55]], headlightMat),
+                    DriverVehicle.pairedLights('rear', [.45,.2,.1], [[-.75,.78,-2.55],[.75,.78,-2.55]], taillightMat),
+                    DriverVehicle.pairedLights('reverse', [.22,.14,.11], [[-.33,.78,-2.60],[.33,.78,-2.60]], reverseMat)
+                );
                 this.chassisTilt.add(this.lightsGroup);
 
                 // Giroflex Policial

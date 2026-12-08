@@ -35,6 +35,16 @@ test('material da pintura individual é liberado, atlas GLB não',()=>{
   assert.equal(paint.count,1);assert.equal(atlas.count,0);assert.equal(g.count,0);
 });
 
+test('veículos compartilham geometria das luzes e liberam seus próprios materiais',()=>{
+  const geometry=disposable(),first=disposable(),second=disposable();
+  const a=mesh(geometry,first,{driverSharedGeometry:true});
+  const b=mesh(geometry,second,{driverSharedGeometry:true});
+  GPU.disposeSubtree(a);
+  assert.equal(first.count,1);
+  assert.equal(second.count,0);
+  assert.equal(b.geometry.count,0);
+});
+
 test('geometrias separadas para portas são liberadas com o carro',()=>{
   const g=disposable(),m=disposable();
   GPU.disposeSubtree(mesh(g,m,{cc0SharedAsset:true,driverOwnedGeometry:true}));
