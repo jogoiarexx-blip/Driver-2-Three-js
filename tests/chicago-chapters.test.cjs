@@ -23,6 +23,17 @@ test('vitória cria checkpoint persistente independente da casa',()=>{
     assert.equal(p.unlockHavana(),true);
     assert.equal(new Progress(storage).canTravelToHavana(),true);
 });
+test('checkpoint parcial de Chicago sobrevive ao reload e não libera Havana',()=>{
+    const storage=fake(),progress=new Progress(storage);
+    assert.equal(progress.saveChicagoProgress(4),true);
+    assert.equal(progress.saveChicagoProgress(3),false);
+    assert.equal(progress.saveChicagoProgress(8),false);
+    const reload=new Progress(storage);
+    assert.equal(reload.chicagoSteps,4);
+    assert.equal(reload.canTravelToHavana(),false);
+    assert.equal(reload.unlockHavana(),true);
+    assert.equal(new Progress(storage).chicagoSteps,8);
+});
 test('checkpoint não substitui o save normal da casa',()=>{
     const storage=fake();
     storage.setItem('driver2-three-save-v1','save-manual');

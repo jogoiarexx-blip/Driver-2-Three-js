@@ -6,6 +6,7 @@
 class DriverChapterProgress {
     static KEY='driver2-three-chapter-v1';
     static VERSION=2;
+    static CHICAGO_LENGTH=8;
     static REGIONAL=['story_vegas_ambulance','story_vegas_c4',
         'story_vegas_heist','story_rio_barge','story_rio_jericho',
         'story_rio_helicopter'];
@@ -13,6 +14,7 @@ class DriverChapterProgress {
     constructor(storage) {
         this.storage=storage;
         this.chicagoComplete=false;
+        this.chicagoSteps=0;
         this.havana09Complete=false;
         this.regionalCompleted=new Set();
         this.read();
@@ -28,6 +30,9 @@ class DriverChapterProgress {
                 data?.version===DriverChapterProgress.VERSION;
             this.chicagoComplete=compatible&&data.chicago08===true;
             this.havana09Complete=compatible&&data.havana09===true;
+            this.chicagoSteps=this.chicagoComplete?DriverChapterProgress.CHICAGO_LENGTH:
+                compatible&&Number.isInteger(data.chicagoSteps)?
+                    Math.max(0,Math.min(DriverChapterProgress.CHICAGO_LENGTH-1,data.chicagoSteps)):0;
             this.regionalCompleted=new Set(
                 compatible&&Array.isArray(data.regional)?
                     data.regional.filter(id=>
@@ -42,15 +47,23 @@ class DriverChapterProgress {
             this.storage.setItem(DriverChapterProgress.KEY,JSON.stringify({
                 version:DriverChapterProgress.VERSION,
                 chicago08:this.chicagoComplete,
+                chicagoSteps:this.chicagoSteps,
                 havana09:this.havana09Complete,
                 regional:[...this.regionalCompleted]
             }));
             return true;
         } catch (e) { return false; }
     }
+    saveChicagoProgress(steps) {
+        if(!Number.isInteger(steps)||steps<=this.chicagoSteps||
+            steps>=DriverChapterProgress.CHICAGO_LENGTH)return false;
+        this.chicagoSteps=steps;
+        return this.save();
+    }
     unlockHavana() {
         if(this.chicagoComplete)return true;
         this.chicagoComplete=true;
+        this.chicagoSteps=DriverChapterProgress.CHICAGO_LENGTH;
         return this.save();
     }
     canTravelToHavana() { return this.chicagoComplete; }

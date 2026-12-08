@@ -4,6 +4,10 @@ Recriação experimental de Driver 2 para navegador, baseada em Three.js. O proj
 
 > **Checklist permanente do desenvolvimento:** [AUDITORIA-MESTRA-DRIVER2.md](AUDITORIA-MESTRA-DRIVER2.md). Contém avaliação de Chicago, gameplay, física, GLBs, performance, arquitetura, QA e prioridades P0–P3. **Consultar e atualizar em toda revisão**, com testes antes/depois, evidências, pendências e deploy. A auditoria inicial registrou 920/940 (20 falhas) na R58. A R59 recuperou a suíte de lógica: **942/942 testes verdes em Node 22 e 24** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600150)), com smoke Chromium das quatro cidades **aprovado** ([Actions](https://github.com/jogoiarexx-blip/Driver-2-Three-js/actions/runs/41260600145)). A homologação Chromium, saves, partida integral e mobile segue separada; Pages publicado não equivale a jogo certificado.
 
+## Campanha de Chicago
+
+Abra **Undercover** para iniciar ou retomar o arco de oito missões. Siga o marcador verde no radar e use **J** ou o botão da missão no HUD. Cada vitória grava o avanço automático entre missões. A mesa da casa de Tanner continua disponível para salvar a posição da partida. Ao concluir Chicago, o botão **Seguir para Havana** aparece no HUD e abre a primeira missão do próximo capítulo.
+
 ## Expansão das ruas de Chicago
 
 O Passeio Livre e a campanha compartilham a nova malha adaptada ao norte de Chicago. A extensão acrescenta asfalto, marcações e quarteirões baixos no Setor Oeste, em Chicago Norte e na Orla Norte. O mapa e a navegação consultam a malha construída nessa extensão.

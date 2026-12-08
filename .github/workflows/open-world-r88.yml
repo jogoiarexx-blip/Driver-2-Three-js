@@ -41,6 +41,9 @@ on:
       - 'tests/*r95*.cjs'
       - 'tests/*r96*.cjs'
       - 'js/gameplay/campaign-flow.js'
+      - 'js/gameplay/chapter-progress.js'
+      - 'js/gameplay/home-save.js'
+      - 'tests/chicago-campaign-browser.cjs'
       - 'chicago/sector-validation-r96.json'
       - '.github/workflows/open-world-r88.yml'
   push:
@@ -84,6 +87,9 @@ on:
       - 'tests/*r95*.cjs'
       - 'tests/*r96*.cjs'
       - 'js/gameplay/campaign-flow.js'
+      - 'js/gameplay/chapter-progress.js'
+      - 'js/gameplay/home-save.js'
+      - 'tests/chicago-campaign-browser.cjs'
       - 'chicago/sector-validation-r96.json'
       - '.github/workflows/open-world-r88.yml'
 permissions:
@@ -171,6 +177,11 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/jump-r96-browser.cjs
+      - name: Chicago campaign checkpoint and Havana handoff in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/chicago-campaign-browser.cjs
       - name: R96 fifteen campaign missions in real Chromium
         if: ${{ !cancelled() }}
         env:

@@ -339,7 +339,7 @@ test('HTML tem os botões de entrada, save e retorno',()=>{
   const html=read('index.html');
   for(const id of ['btn-save-home','btn-leave-interior','btn-load-home','interior-banner'])
       assert.match(html,new RegExp('id="'+id+'"'));
-  assert.match(html,/src="\.\/js\/gameplay\/home-save\.js"/);
+  assert.match(html,/src="\.\/js\/gameplay\/home-save\.js(?:\?v=[\w-]+)?"/);
 });
 test('interação exige proximidade real à mesa e preserva o local',()=>{
   const source=read('js/engine/driver2-game-engine.js');

@@ -304,11 +304,15 @@ class DriverHomeSave {
             if(DriverHomeSave.REGIONAL.includes(mission))
                 game.chapterProgress?.completeRegional?.(mission);
         if(game.chapterProgress){
-            if(game.completedMissions.has('story_leaving') ||
-                game.completedMissions.has('story_havana_lead'))
-                game.chapterProgress.unlockHavana();
-            if(game.completedMissions.has('story_havana_lead'))
-                game.chapterProgress.completeHavanaLead();
+            if(typeof game.restoreChicagoProgress==='function')
+                game.restoreChicagoProgress(data.completed);
+            else {
+                if(game.completedMissions.has('story_leaving') ||
+                    game.completedMissions.has('story_havana_lead'))
+                    game.chapterProgress.unlockHavana();
+                if(game.completedMissions.has('story_havana_lead'))
+                    game.chapterProgress.completeHavanaLead();
+            }
             if(typeof game.updateChapterMenu==='function')game.updateChapterMenu();
         }
         game.mode=data.mode==='on_foot'?'on_foot':'driving';

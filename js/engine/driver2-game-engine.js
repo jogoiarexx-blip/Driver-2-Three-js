@@ -101,13 +101,7 @@
                 this.chapterProgress=new DriverChapterProgress(this.homeSave.storage);
                 for(const mission of this.chapterProgress.regionalCompleted)
                     this.completedMissions.add(mission);
-                // Saves antigos de Chicago 08 também liberam a nova etapa.
-                const legacySave=this.homeSave.read();
-                if(legacySave?.completed?.includes('story_leaving') ||
-                    legacySave?.completed?.includes('story_havana_lead'))
-                    this.chapterProgress.unlockHavana();
-                if(legacySave?.completed?.includes('story_havana_lead'))
-                    this.chapterProgress.completeHavanaLead();
+                this.restoreChicagoProgress(this.homeSave.read()?.completed);
                 this.interiorPlace=null;
                 this.witnessCloseTime=0;
                 this.tanner = new TannerController(this.scene);
@@ -181,6 +175,34 @@
                     new DriverRoadLightFX(this):null;
             }
 
+            restoreChicagoProgress(saved) {
+                // Importa o progresso de Chicago sem alterar a posição do save manual.
+                if(saved?.includes('story_leaving')||saved?.includes('story_havana_lead'))
+                    this.chapterProgress.unlockHavana();
+                if(saved?.includes('story_havana_lead'))
+                    this.chapterProgress.completeHavanaLead();
+                for(const type of DriverCampaignFlow.CHICAGO.slice(0,this.chapterProgress.chicagoSteps))
+                    this.completedMissions.add(type);
+                for(const type of DriverCampaignFlow.CHICAGO)
+                    if(saved?.includes(type))this.completedMissions.add(type);
+                if(this.chapterProgress.hasCompletedHavanaLead())
+                    this.completedMissions.add('story_havana_lead');
+                this.saveChicagoProgress();
+            }
+
+            saveChicagoProgress() {
+                const index=DriverCampaignFlow.CHICAGO.indexOf(
+                    DriverCampaignFlow.next('chicago',this.completedMissions));
+                if(index>=0)this.chapterProgress.saveChicagoProgress(index);
+            }
+
+            canContinueToHavana() {
+                return this.currentCityKey==='chicago'&&this.storyCampaign&&
+                    !this.missionActive&&!this.loadingActive&&!this.gameEnded&&
+                    this.chapterProgress.canTravelToHavana()&&
+                    !this.chapterProgress.hasCompletedHavanaLead();
+            }
+
             updateChapterMenu() {
                 const unlocked=this.chapterProgress.canTravelToHavana();
                 const resume=document.getElementById('btn-resume-havana');
@@ -192,7 +214,7 @@
                     'INICIAR HAVANA 09 • FOLLOW UP THE LEAD';
                 const status=document.getElementById('chicago-chapter-status');
                 if(status)status.textContent=!unlocked?
-                    'CHICAGO 08 PENDENTE • HAVANA LIVRE DISPONÍVEL':
+                    'CHICAGO • '+this.chapterProgress.chicagoSteps+'/8 MISSÕES CONCLUÍDAS':
                     this.chapterProgress.hasCompletedHavanaLead()?
                     'CHICAGO 08 E HAVANA 09 CONCLUÍDAS • PROGRESSO SALVO':
                     'CHICAGO 08 CONCLUÍDA • HAVANA 09 DISPONÍVEL';
@@ -2114,7 +2136,7 @@
                         if(result.completed){
                             this.triggerEndScreen('ESCAPE TO THE SAFE HOUSE CONCLUÍDA!',
                                 'Tanner despistou as viaturas e chegou à casa segura. '+
-                                'Para gravar a campanha, entre na casa e use a mesa verde.');
+                                'Use a mesa verde para gravar a posição do Tanner.');
                             return;
                         }
                     }
@@ -2365,6 +2387,8 @@
                     DriverClassicGames.dispose(this);
                 if(!failed){
                     this.completedMissions.add(finishedType);
+                    if(DriverCampaignFlow.CHICAGO.includes(finishedType))
+                        this.saveChicagoProgress?.();
                     // CP04: recompensa paga uma única vez por missão.
                     this.openWorld?.onMissionComplete(finishedType);
                     if(typeof DriverRegionalMissions!=='undefined' &&
@@ -2372,8 +2396,9 @@
                         this.chapterProgress.completeRegional(finishedType);
                 }
                 // O checkpoint de capítulo só nasce após vitória real do diretor.
-                if(this.missionType==='story_leaving' &&
-                    this.leavingDirector.completed && /CONCLUÍDA/.test(title)){
+                if(this.missionType==='story_leaving' && !failed &&
+                    this.leavingDirector.completed && /CONCLUÍDA/.test(title) &&
+                    !DriverCampaignFlow.next('chicago',this.completedMissions)){
                     this.chapterProgress.unlockHavana();
                     this.updateChapterMenu();
                 }
@@ -2389,10 +2414,10 @@
                 if(roamHavana)roamHavana.classList.toggle('hidden',
                     !(this.missionType==='story_havana_lead' &&
                         this.havanaLeadDirector.complete && /CONCLUÍDA/.test(title)));
-                const havana=document.getElementById('btn-continue-havana');
-                if(havana)havana.classList.toggle('hidden',
-                    !(this.missionType==='story_leaving' &&
-                        this.leavingDirector.completed && /CONCLUÍDA/.test(title)));
+                if(finishedType==='story_caine'){
+                    this.city.caineBridgeClosed=false;
+                    this.city.bridgeRaised=false;
+                }
                 this.missionType='freeroam';
                 this.chicagoGuidance=null;
                 this.chicagoGuidanceStage=null;
@@ -2406,7 +2431,7 @@
                 const continueHint=nextChapter?
                     'CAPÍTULO CONCLUÍDO • Próxima cidade: '+
                         DriverCampaignFlow.chapterTitle(nextChapter)+
-                        ' (selecionar no menu de cidades)':
+                        (nextChapter==='havana'?' (J ou botão no HUD)':' (menu de cidades)'):
                     notice.next;
                 this.campaignScenes?.finish(
                     this,finishedType,failed,nextChapter);
@@ -2798,6 +2823,7 @@
                     {...start,type}:null;
             }
             activateNearbyMission(){
+                if(this.canContinueToHavana?.())return this.beginHavanaChapter();
                 const start=this.getNearbyMissionStart();
                 if(!start || this.gameEnded)return false;
                 if(start.type==='story_havana_lead'){
@@ -2836,15 +2862,19 @@
                 const distance=Math.round(Math.hypot(
                     pos.x-start.x,pos.z-start.z));
                 const show=!this.missionActive&&!doneChapter&&!locked;
+                const travel=this.canContinueToHavana?.();
+                const travelButton=document.getElementById('btn-continue-havana');
+                if(travelButton)travelButton.classList.toggle('hidden',!travel);
                 if(nav){
                     const label=spec?spec.label+' • '+spec.place:
                         missionType.replace(/_/g,' ').toUpperCase();
-                    const message=show?label+' • '+distance+'m'+
+                    const message=travel?'CHICAGO CONCLUÍDA • 8/8 • HAVANA DISPONÍVEL':
+                        show?label+' • '+distance+'m'+
                         (near?' • '+(spec?.hint||'')+' • J OU BOTÃO PARA INICIAR':
                             ' • SIGA O NÚMERO NO RADAR'):'';
                     // Evita escrita DOM a cada frame no orçamento dos 60 FPS.
                     if(nav.textContent!==message)nav.textContent=message;
-                    nav.classList.toggle('hidden',!show);
+                    nav.classList.toggle('hidden',!show&&!travel);
                 }
                 if(button){
                     button.classList.toggle('hidden',!near);
@@ -3644,10 +3674,7 @@
                 });
                 const continueHavana=document.getElementById('btn-continue-havana');
                 if(continueHavana)continueHavana.addEventListener('click',()=>{
-                    if(this.missionType!=='story_leaving' ||
-                        !this.leavingDirector.completed ||
-                        !this.completedMissions.has('story_leaving'))return;
-                    this.beginHavanaChapter();
+                    if(this.canContinueToHavana())this.beginHavanaChapter();
                 });
                 const continueHome=document.getElementById('btn-continue-safehouse');
                 if(continueHome)continueHome.addEventListener('click',()=>{

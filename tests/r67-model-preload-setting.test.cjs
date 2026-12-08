@@ -69,5 +69,5 @@ test('sem pré-carregamento o jogo continua decorando a frota com GLBs locais',a
     assert.match(events.at(-1).label,/GLBs locais/);
     assert.match(html,/Pré-carregar GLBs do repositório/);
     assert.match(html,/city-builder\.js\?v=r67-city-lifecycle/);
-    assert.match(html,/driver2-game-engine\.js\?v=r67-import-resources/);
+    assert.match(html,/driver2-game-engine\.js\?v=[\w-]+/);
 });

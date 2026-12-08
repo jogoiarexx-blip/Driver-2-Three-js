@@ -182,7 +182,7 @@ test('a rota do jogador até a estação é transitável sem atravessar prédios
 test('o novo modo permite continuar para Havana apenas após vitória',()=>{
  const js=read('js/engine/driver2-game-engine.js');
  const html=read('index.html');
- assert.match(js,/completedMissions\.has\('story_leaving'\)/);
+ assert.match(js,/!DriverCampaignFlow\.next\('chicago',this\.completedMissions\)/);
  assert.match(js,/this\.requestCityChange\('havana'\)/);
  assert.match(js,/this\.startMission\('story_havana_lead'\)/);
  assert.match(html,/id="btn-continue-havana"/);
