@@ -49,6 +49,25 @@ test('carregamento é serial, único por modelo e preserva fallback quando falha
  callbacks[0].ok({scene:root});assert.equal(await first,root);await Promise.resolve();assert.equal(requests.length,2);
  callbacks[1].fail();assert.equal(await second,null);assert.equal(roster.states['pickup-old'],'missing');
 });
+test('download prioriza GLB compactado e recupera pelo original em caso de erro',()=>{
+ const requests=[];
+ const decoder={supported:true};
+ const Type=vm.runInNewContext(source+';DriverUploadedVehicles',{
+  MeshoptDecoder:decoder,THREE:{GLTFLoader:class{
+   setMeshoptDecoder(value){assert.equal(value,decoder);}
+   load(url,ok,_progress,fail){requests.push({url,ok,fail});}
+  }}
+ });
+ const url='./assets/vehicles/caminhonete%20velha.glb';
+ const ready=()=>{}, failed=()=>{};
+ Type.loadRepositoryGLB(url,ready,undefined,failed);
+ assert.equal(requests[0].url,'./assets/vehicles/packed/caminhonete%20velha.glb');
+ requests[0].fail(new Error('GLB compactado indisponível'));
+ assert.equal(requests.length,2);
+ assert.equal(requests[1].url,url);
+ assert.equal(requests[1].ok,ready);
+ assert.equal(requests[1].fail,failed);
+});
 test('GLBs enviados surgem no tráfego normal, sem vagas especiais ou duplicação',()=>{
  const Type=vm.runInNewContext(source+';DriverUploadedVehicles',{DriverVehicle:class{constructor(_scene,config){Object.assign(this,config);}}});
  const engine={scene:{},vehicles:[{x:100,z:100}],city:{isWaterAt:()=>false,isPointBlocked:()=>false}};

@@ -16,6 +16,15 @@ class DriverUploadedVehicles {
         this.engine=engine;this.library=library;this.cache=new Map();
         this.queue=Promise.resolve();this.states={};this.boat=null;
     }
+    static loadRepositoryGLB(url,onLoad,onProgress,onError){
+        const loader=new THREE.GLTFLoader();
+        const loadOriginal=()=>loader.load(url,onLoad,onProgress,onError);
+        if(typeof MeshoptDecoder==='undefined'||!MeshoptDecoder.supported||
+            typeof loader.setMeshoptDecoder!=='function')return loadOriginal();
+        const name=url.slice(url.lastIndexOf('/')+1);
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        return loader.load('./assets/vehicles/packed/'+name,onLoad,onProgress,loadOriginal);
+    }
     // Veículos enviados pelo usuário participam do tráfego normal.
     // Cada ponto é uma faixa da grade existente (±4 do eixo da rua),
     // não uma vaga de estacionamento. Alternativas evitam água/obstáculos.
@@ -194,7 +203,7 @@ class DriverUploadedVehicles {
                 this.states[id]='loading';
                 if(!THREE.GLTFLoader){this.states[id]='unsupported';resolve(null);return;}
                 const fail=()=>{this.states[id]='missing';resolve(null);};
-                try{new THREE.GLTFLoader().load(definition.url,gltf=>{
+                try{DriverUploadedVehicles.loadRepositoryGLB(definition.url,gltf=>{
                     try{
                         const root=gltf.scene;if(!root)return fail();
                         DriverUploadedVehicles.resizeTextures(root);

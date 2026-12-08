@@ -1,0 +1,38 @@
+name: Compactar modelos dos veículos
+
+on:
+  push:
+    branches: [codex/otimizacao-veiculos]
+    paths:
+      - '.github/workflows/vehicle-assets-lossless.yml'
+      - 'tools/pack-vehicle-assets.cjs'
+      - 'assets/vehicles/*.glb'
+      - 'assets/barco de pesca.glb'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vehicle-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gerar e verificar os GLBs
+        run: |
+          npm install --no-save --no-audit --no-fund --ignore-scripts meshoptimizer@0.22.0
+          node tools/pack-vehicle-assets.cjs
+      - name: Registrar modelos compactados na branch
+        run: |
+          git add assets/vehicles/packed
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'perf: add lossless vehicle models'
+          git push origin "HEAD:${GITHUB_REF}"
