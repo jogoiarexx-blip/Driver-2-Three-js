@@ -15,6 +15,13 @@ class DriverTannerWeaponR95 {
     static DRAW_TIME=.35;
     static RELOAD_TIME=1.1;
     static RANGE=45;
+    /** R98: armas extras (munição só da sessão, não entram no save). */
+    static SPECS={
+        pistola:{label:'PISTOLA',mag:12,reserve:60,cooldown:.28,reload:1.1,range:45,pellets:1,spread:0,heat:9,color:0x27272a,len:.26},
+        submetralhadora:{label:'SUBMETRALHADORA',mag:30,reserve:120,cooldown:.1,reload:1.5,range:40,pellets:1,spread:.05,heat:4,color:0x1f2937,len:.4},
+        espingarda:{label:'ESPINGARDA',mag:6,reserve:24,cooldown:.85,reload:1.8,range:24,pellets:5,spread:.12,heat:14,color:0x57534e,len:.6}
+    };
+    static ORDER=['pistola','submetralhadora','espingarda'];
 
     constructor(game){
         this.game=game;
@@ -23,12 +30,22 @@ class DriverTannerWeaponR95 {
         this.reserve=DriverTannerWeaponR95.RESERVE;
         this.cooldown=0;this.reloadLeft=0;this.drawLeft=0;
         this.flash=0;this.tracers=[];this.mesh=null;this.parentKey=null;
+        this.cur='pistola';this.ammo={};
+        for(const k of DriverTannerWeaponR95.ORDER){const sp=DriverTannerWeaponR95.SPECS[k];this.ammo[k]={mag:sp.mag,reserve:sp.reserve};}
         this.pose=0;                 // 0 = braço relaxado, 1 = mirando
         this.shots=0;this.hudEl=null;
     }
     // ------------------------------------------------------------ modelo
-    static buildPistol(){
+    static buildPistol(kind='pistola'){
         const g=new THREE.Group();g.name='tanner-pistol-r95';
+        if(kind!=='pistola'){
+            const sp=DriverTannerWeaponR95.SPECS[kind];
+            const body=new THREE.Mesh(new THREE.BoxGeometry(.06,.08,sp.len),new THREE.MeshLambertMaterial({color:sp.color}));
+            body.position.set(0,.04,sp.len/2-.05);
+            const grip=new THREE.Mesh(new THREE.BoxGeometry(.045,.13,.07),new THREE.MeshLambertMaterial({color:0x3f2d1d}));
+            grip.position.set(0,-.04,0);grip.rotation.x=.2;
+            g.add(body,grip);return g;
+        }
         const mat=c=>new THREE.MeshLambertMaterial({color:c});
         const slide=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.26),mat(0x27272a));
         slide.position.set(0,.04,.1);
@@ -45,7 +62,7 @@ class DriverTannerWeaponR95 {
     }
     attach(){
         const T=this.game.tanner;if(!T?.group||typeof THREE==='undefined')return;
-        if(!this.mesh)this.mesh=DriverTannerWeaponR95.buildPistol();
+        if(!this.mesh||this.meshKind!==this.cur){this.mesh?.parent?.remove(this.mesh);this.mesh=DriverTannerWeaponR95.buildPistol(this.cur);this.meshKind=this.cur;this.parentKey=null;}
         const hand=this.drawn?this.handBone():null;
         const key=this.drawn?(hand?'hand':'hip-drawn'):'hip';
         if(key===this.parentKey&&this.mesh.parent)return;
@@ -85,10 +102,21 @@ class DriverTannerWeaponR95 {
         if(!silent)this.game.audio?.playGunDraw?.(true);
         this.attach();this.updateHud();
     }
-    reload(){
+    spec(){return DriverTannerWeaponR95.SPECS[this.cur];}
+    /** R98: alterna entre pistola, submetralhadora e espingarda (tecla G). */
+    cycle(){
         const W=DriverTannerWeaponR95;
-        if(!this.drawn||this.reloadLeft>0||this.mag>=W.MAG||this.reserve<=0)return false;
-        this.reloadLeft=W.RELOAD_TIME;this.game.audio?.playGunReload?.();
+        if(!this.drawn||this.drawLeft>0||this.reloadLeft>0)return false;
+        this.ammo[this.cur]={mag:this.mag,reserve:this.reserve};
+        this.cur=W.ORDER[(W.ORDER.indexOf(this.cur)+1)%W.ORDER.length];
+        this.mag=this.ammo[this.cur].mag;this.reserve=this.ammo[this.cur].reserve;
+        this.drawLeft=W.DRAW_TIME;this.game.audio?.playGunDraw?.(false);
+        this.attach();this.updateHud();return true;
+    }
+    reload(){
+        const W=DriverTannerWeaponR95,sp=this.spec();
+        if(!this.drawn||this.reloadLeft>0||this.mag>=sp.mag||this.reserve<=0)return false;
+        this.reloadLeft=sp.reload;this.game.audio?.playGunReload?.();
         this.updateHud();return true;
     }
     fire(){
@@ -100,27 +128,32 @@ class DriverTannerWeaponR95 {
             if(!this.reload())g.showGarageStatus?.('SEM MUNIÇÃO');
             return false;
         }
-        this.mag--;this.shots++;this.cooldown=W.COOLDOWN;this.flash=.06;
+        const sp=this.spec();this.mag--;this.shots++;this.cooldown=sp.cooldown;this.flash=.06;
         g.audio?.playGunshot?.(false);
         const T=g.tanner,pos=T.group.position,h=T.heading||0;
         const dx=Math.sin(h),dz=Math.cos(h);
         const sx=pos.x+dx*.5,sz=pos.z+dz*.5,sy=1.25;
-        // Alcance até a primeira parede (caixas de prédio).
-        let range=W.RANGE;
-        for(let d=1;d<=W.RANGE;d+=1){
-            const x=sx+dx*d,z=sz+dz*d;
-            if(g.city?.isPointBlocked?.(x,z,.15,0)){range=d;break;}
+        // Alcance até a primeira parede (caixas de prédio), por projétil.
+        const base=Math.atan2(dx,dz);let hitPed=false;
+        for(let n=0;n<sp.pellets;n++){
+            const a=base+(sp.spread?(Math.random()*2-1)*sp.spread:0);
+            const ddx=Math.sin(a),ddz=Math.cos(a);
+            let range=sp.range;
+            for(let d=1;d<=sp.range;d+=1){
+                if(g.city?.isPointBlocked?.(sx+ddx*d,sz+ddz*d,.15,0)){range=d;break;}
+            }
+            this.tracer(sx,sy,sz,sx+ddx*range,sy,sz+ddz*range,range<sp.range);
+            if(hitPed)continue;
+            for(const p of g.pedManager?.pedestrians||[]){
+                const m=p.mesh||p.group;if(!m)continue;
+                const px=m.position.x-sx,pz=m.position.z-sz;
+                const along=px*ddx+pz*ddz,side=Math.abs(px*ddz-pz*ddx);
+                if(along>0&&along<range&&side<1.0){p.alarmed=true;p.dodgeSide=px*ddz-pz*ddx>0?1:-1;
+                    g.audio?.playGunHit?.();g.felony=Math.min(100,g.felony+6);hitPed=true;break;}
+            }
         }
-        this.tracer(sx,sy,sz,sx+dx*range,sy,sz+dz*range,range<W.RANGE);
         // Disparo em público gera procurado; a polícia reage pelas regras existentes.
-        g.felony=Math.min(100,(g.felony||0)+(g.missionActive?4:9));
-        for(const p of g.pedManager?.pedestrians||[]){
-            const m=p.mesh||p.group;if(!m)continue;
-            const px=m.position.x-sx,pz=m.position.z-sz;
-            const along=px*dx+pz*dz,side=Math.abs(px*dz-pz*dx);
-            if(along>0&&along<range&&side<1.0){p.alarmed=true;p.dodgeSide=px*dz-pz*dx>0?1:-1;
-                g.audio?.playGunHit?.();g.felony=Math.min(100,g.felony+6);break;}
-        }
+        g.felony=Math.min(100,(g.felony||0)+(g.missionActive?Math.ceil(sp.heat/2):sp.heat));
         if(this.mag===0&&this.reserve>0)setTimeout(()=>{try{this.reload()}catch(_){}},350);
         this.updateHud();
         return true;
@@ -169,7 +202,7 @@ class DriverTannerWeaponR95 {
         if(this.reloadLeft>0){
             this.reloadLeft-=dt;
             if(this.reloadLeft<=0){
-                const take=Math.min(W.MAG-this.mag,this.reserve);
+                const take=Math.min(this.spec().mag-this.mag,this.reserve);
                 this.mag+=take;this.reserve-=take;this.updateHud();
             }
         }
@@ -267,8 +300,8 @@ class DriverTannerWeaponR95 {
         }
         const el=this.hudEl;
         el.style.display=this.drawn?'block':'none';
-        el.textContent='🔫 '+this.mag+' / '+this.reserve+(this.reloadLeft>0?'  recarregando…':'')+
-            '   [B guarda • Z recarrega]';
+        el.textContent='🔫 '+this.spec().label+' '+this.mag+' / '+this.reserve+(this.reloadLeft>0?'  recarregando…':'')+
+            '   [B guarda • Z recarrega • G troca]';
     }
 }
 if(typeof window!=='undefined')window.DriverTannerWeaponR95=DriverTannerWeaponR95;

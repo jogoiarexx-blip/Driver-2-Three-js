@@ -1110,6 +1110,8 @@ class DriverOpenWorld {
                 if(a==='close')return this.closePanel();
                 if(a==='tab'){this.tab=arg;return this.renderPanel();}
                 if(a==='filter'){this.filters[arg]=!this.filters[arg];return this.renderPanel();}
+                if(a==='saveExport')return this.saveExportR98();
+                if(a==='saveImport')return this.saveImportR98();
                 if(a==='buyCar'){const sel=d.querySelector('select[data-color="'+arg+'"]');
                     arg={model:arg,color:Number(sel?.value)};}
                 this.service(a,arg);
@@ -1117,6 +1119,26 @@ class DriverOpenWorld {
         });
         document.body.appendChild(d);this.panel=d;
         this.renderPanel();
+    }
+    /** R98/CP13: exporta campanha+economia em um único arquivo. */
+    saveExportR98(){
+        if(typeof DriverSaveBundleR98==='undefined'||!this.economy.storage)return;
+        const blob=new Blob([DriverSaveBundleR98.exportBundle(this.economy.storage)],{type:'application/json'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+        a.download='driver2-save.json';a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+        this.toast?.('Save exportado.');
+    }
+    saveImportR98(){
+        if(typeof DriverSaveBundleR98==='undefined')return;
+        const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+        inp.onchange=async()=>{
+            const f=inp.files?.[0];if(!f)return;
+            const r=DriverSaveBundleR98.importBundle(this.economy.storage,await f.text());
+            if(r.ok){this.toast?.('Save importado. Recarregando…');setTimeout(()=>location.reload(),900);}
+            else this.toast?.('Importação recusada: '+r.error);
+        };
+        inp.click();
     }
     closePanel(){
         if(!this.panel)return;
@@ -1167,6 +1189,8 @@ class DriverOpenWorld {
                 row('Melhorias','<small>motor '+(s.upgrades.engine||0)+' • freios '+(s.upgrades.brakes||0)+
                     ' • suspensão '+(s.upgrades.suspension||0)+'</small>')+
                 this.renderJournal(row)+
+                '<div style="margin:10px 0"><button data-a="saveExport">Exportar save</button> '+
+                '<button data-a="saveImport">Importar save</button></div>'+
                 '<h3 style="font-size:14px;margin-top:10px">Últimas transações</h3>'+
                 (s.transactions.slice(-10).reverse().map(t=>row('<small>'+t.reason+'</small>',
                     '<b style="color:'+(t.amount>=0?'#4ade80':'#fb7185')+'">'+(t.amount>=0?'+':'')+F(t.amount)+'</b>')).join('')||

@@ -1,4 +1,4 @@
-name: R88-R97 - Mundo aberto, campanha e desempenho
+name: R88-R99 - Mundo aberto, campanha e desempenho
 on:
   workflow_dispatch:
   pull_request:
@@ -203,6 +203,21 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/havana-outer-streets-browser.cjs
+      - name: R98 weapons and unified save bundle in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/weapons-save-r98-browser.cjs
+      - name: R99 carjack and robustness in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/carjack-r99-browser.cjs
+      - name: R99 stress probe (random inputs, four cities)
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tools/stress-r99.cjs --seconds 8
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

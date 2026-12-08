@@ -87,6 +87,7 @@
                 this.pedVoicesR95=typeof DriverPedestrianVoicesR95!=='undefined'?new DriverPedestrianVoicesR95(this):null;
                 this.districtBannerR95=typeof DriverDistrictBannerR95!=='undefined'?new DriverDistrictBannerR95(this):null;
                 this.weaponR95=typeof DriverTannerWeaponR95!=='undefined'?new DriverTannerWeaponR95(this):null;
+                this.carjackR99=typeof DriverCarjackR99!=='undefined'?new DriverCarjackR99(this):null;
                 this.hudR92=typeof DriverHudR92!=='undefined'?new DriverHudR92(this):null;
                 this.gamepad=typeof DriverGamepad!=='undefined'?new DriverGamepad(this):null;
                 this.garagePanelOpen=false;
@@ -396,6 +397,7 @@
                         civ.chicagoMixedTrafficGoalIndex=
                             (index*3)%DriverChicagoMixedTrafficR49.GOALS.length;
                     }
+                    civ._civTrafficR99=true;
                     this.vehicles.push(civ);
                 });
 
@@ -475,6 +477,7 @@
                         car.chicagoNeighborhoodTrafficId=spec.id;
                         car.chicagoNeighborhoodTrafficPhase=spec.distance;
                         car.chicagoNeighborhoodTrafficReverse=spec.reverse;
+                        car._civTrafficR99=true;
                         this.vehicles.push(car);
                     }
                 }
@@ -495,6 +498,7 @@
                         car.chicagoMixedTrafficGoalIndex=spec.goalIndex;
                         // R53: report the genuinely connected western bank.
                         car.chicagoWestTrafficR53=spec.goalIndex>=19;
+                        car._civTrafficR99=true;
                         this.vehicles.push(car);
                     }
                 }
@@ -516,6 +520,7 @@
                         car.chicagoSourceTrafficR51=true;
                         car.chicagoMixedTrafficGoalsR51=spec.goals;
                         car.chicagoMixedTrafficGoalIndex=spec.goalIndex;
+                        car._civTrafficR99=true;
                         this.vehicles.push(car);
                     }
                 }
@@ -1630,6 +1635,7 @@
                                 return;
                         }
                         if(typeof DriverVehicleMount!=='undefined'){
+                            this.carjackR99?.start(closestCar);
                             DriverVehicleMount.start(this,closestCar,'enter');
                             return;
                         }
@@ -1761,7 +1767,7 @@
                 // atores de missão ficam imóveis via missionParked. As
                 // caminhonetes, a van civil e a moto recebem IA normal.
                 // R91/CP09: carro deixado pelo jogador na pista é obstáculo.
-                if(this.playerCar)this.playerCar._abandonedR91=this.mode!=='driving';
+                if(this.playerCar){this.playerCar._abandonedR91=this.mode!=='driving';this.playerCar._playerTouchedR99=true;}
                 this._aiFrame=((this._aiFrame||0)+1)%3;
                 let aiSlot=0;
                 // R97: sob pressão de desempenho (resolução dinâmica no piso) a IA
@@ -3519,7 +3525,7 @@
                     if (code === 'KeyV') this.cameraMode = (this.cameraMode + 1) % 3;
                     if (code === 'KeyQ') this.lookBackActive = true;
                     if (code === 'KeyN') this.cycleWeather();
-                    if (code === 'KeyG'&&!e.repeat) this.toggleRadarZoom();
+                    if (code === 'KeyG'&&!e.repeat){ if(this.mode==='on_foot'&&this.weaponR95?.drawn)this.weaponR95.cycle(); else this.toggleRadarZoom(); }
                     if(code === 'KeyU'&&!e.repeat&&this.city?.homeGarageDoor){
                         const p=this.getPlayerPosition(), g=this.city.garageParking;
                         if(g&&Math.hypot(p.x-g.x,p.z-(g.z+6))<18){
@@ -3531,7 +3537,7 @@
                     if (code === 'KeyL' && !e.repeat) this.togglePlayerHeadlights();
                     if (code === 'KeyH') this.triggerHornOrSiren();
                     if (code === 'KeyR') this.toggleReplayDirector();
-                    if (code === 'KeyB') this.city.toggleBridge();
+                    if (code === 'KeyB' && this.mode === 'driving') this.city.toggleBridge(); // a pé, B saca/guarda a arma (R99)
                     if(code==='KeyI'&&!e.repeat){
                         this.debugVehiclePhysics=!this.debugVehiclePhysics;
                         if(this.playerCar &&
@@ -3843,6 +3849,7 @@
                         this.tanner.update(dt, this.input, this.city);
                     }
                     this.weaponR95?.update(dt);
+                    this.carjackR99?.update(dt);
                     this.pedVoicesR95?.update(dt);
                 }
 

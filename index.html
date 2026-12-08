@@ -384,7 +384,9 @@
                     <div><kbd class="text-amber-400 font-bold">W,A,S,D / Setas</kbd> : Dirigir / Andar | <kbd class="text-amber-400 font-bold">ESPAÇO</kbd> : Freio de Mão (Drift)</div>
                     <div><kbd class="text-amber-400 font-bold">SHIFT / C</kbd> : Botão Burnout (Destracionar / Giro 180° J-Turn) | <kbd class="text-amber-400 font-bold">Q</kbd> : Olhar p/ Trás</div>
                     <div><kbd class="text-amber-400 font-bold">E / ENTER</kbd> : Sair/Roubar Carro, Sentar no Banco ou Plantar C4 | <kbd class="text-amber-400 font-bold">N</kbd> : Clima/Chuva</div>
-                    <div><kbd class="text-amber-400 font-bold">H</kbd> : Buzina / Sirene | <kbd class="text-amber-400 font-bold">R</kbd> : Film Director | <kbd class="text-amber-400 font-bold">B</kbd> : Ponte Levadiça</div>
+                    <div><kbd class="text-amber-400 font-bold">H</kbd> : Buzina / Sirene | <kbd class="text-amber-400 font-bold">R</kbd> : Film Director | <kbd class="text-amber-400 font-bold">B</kbd> : Ponte Levadiça (dirigindo)</div>
+                    <div><kbd class="text-amber-400 font-bold">B</kbd> : Sacar/Guardar arma (a pé) | <kbd class="text-amber-400 font-bold">U</kbd>/Mouse : Atirar | <kbd class="text-amber-400 font-bold">Z</kbd> : Recarregar | <kbd class="text-amber-400 font-bold">G</kbd> : Trocar arma</div>
+                    <div><kbd class="text-amber-400 font-bold">K</kbd> : Comércio/Resumo | <kbd class="text-amber-400 font-bold">X</kbd> : Trabalho do veículo | <kbd class="text-amber-400 font-bold">Y</kbd> : Falar | <kbd class="text-amber-400 font-bold">TAB</kbd> : Mapa | <kbd class="text-amber-400 font-bold">F</kbd> : Salvar em casa</div>
                 </div>
             </div>
 
@@ -991,6 +993,7 @@ git push -u origin main</pre>
     <!-- ==================================================================================== -->
     <!-- ARQUITETURA MODULAR EM JAVASCRIPT (MÓDULOS ACOPLADOS NO MESMO RUNTIME + VFS EXPORT) -->
     <!-- ==================================================================================== -->
+        <script src="./js/engine/driver-robustness-r99.js?v=r99"></script>
         <script src="./js/data/vfs-manifest.js"></script>
     <script src="./js/data/city-presets.js"></script>
     <script src="./js/audio/retro-synth-audio.js?v=chicago-bridge-rev1"></script>
@@ -1152,6 +1155,7 @@ git push -u origin main</pre>
     <script src="./js/gameplay/home-save.js?v=chicago-checkpoints-havana-north"></script>
     <script src="./js/gameplay/tanner-garage.js?v=school-bus-r1"></script>
     <script src="./js/gameplay/driver-economy.js?v=cp04-r89"></script>
+    <script src="./js/gameplay/driver-save-bundle-r98.js?v=r98"></script>
     <script src="./js/gameplay/driver-side-activities.js?v=cp07-r89"></script>
     <script src="./js/world/driver-place-buildings-r94.js?v=r94"></script>
     <script src="./js/gameplay/driver-interior-finishes.js?v=1"></script>
@@ -1165,7 +1169,8 @@ git push -u origin main</pre>
     <script src="./js/ui/chicago-landmark-navigation-r56.js?v=chicago-r56-landmarks"></script>
     <script src="./js/ui/driver-world-map.js?v=cp12-r89-outer-streets-havana-north"></script>
     <script src="./js/ui/driver-hud-r92.js?v=r100-instruments"></script>
-    <script src="./js/entities/tanner-weapon-r95.js?v=r95"></script>
+    <script src="./js/entities/tanner-weapon-r95.js?v=r98"></script>
+    <script src="./js/gameplay/driver-carjack-r99.js?v=r99"></script>
     <script src="./js/ui/driver-district-banner-r95.js?v=r95-outer-streets-havana-north"></script>
     <script src="./js/entities/pedestrian-voices-r95.js?v=r95"></script>
     <script src="./js/input/driver-gamepad.js?v=r92"></script>

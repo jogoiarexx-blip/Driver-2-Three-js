@@ -112,3 +112,18 @@ Muito Baixo: 379 draw calls, 202 k triângulos, 15,8 FPS (SwiftShader).
 
 Mudanças: lojas/postos/oficinas mesclados por material; fachadas com grupos reordenados (2 materiais em vez de 6 chamadas); coroas mescladas; proxy LOD de veículo em 2 malhas (cor por vértice); LOD mais agressivo sob resolução dinâmica no piso; IA distante a partir de 120 m sob pressão; traçantes/faíscas da arma em pool fixo (sem alocar por tiro). Não feito: InstancedMesh, compressão de texturas, medição em hardware real.
 
+## R99 — Robustez e roubo de carro (08/12/2026)
+
+- Tecla B aciona a ponte apenas dirigindo; a pé, saca/guarda a arma. Guia de controles atualizado.
+- Registro circular de erros (`window.DriverErrors`), aviso de erros repetidos e tratamento da perda de contexto WebGL.
+- Ao entrar em veículo de tráfego civil nunca dirigido pelo jogador, o motorista é expulso, grita e foge por 4,5 s; procurado +10. Veículos de missão, polícia, táxi, empresa e secretos ficam de fora.
+- Testes adicionados: `robustness-r99.test.cjs`, `carjack-r99.test.cjs`, `carjack-r99-browser.cjs` e `tools/stress-r99.cjs`.
+- O patch de origem relata 1193 testes Node aprovados e stress das quatro cidades sem erros. A integração com a main posterior precisa de nova validação; estes resultados não são uma nova execução nesta revisão.
+- Pendências: escalada, mais interiores e pedestres, novos GLBs, InstancedMesh e compressão, medição em hardware real, Node 24/Pages e gamepad físico.
+
+## R98 — Save unificado e armas extras (06/12/2026)
+
+- CP13: exportar/importar campanha e economia pelo Resumo (K), com versão, checksum, validação e backup do estado anterior.
+- Pistola, submetralhadora e espingarda: G troca quando a arma está sacada; Z recarrega. Munição só da sessão.
+- Testes adicionados: `save-bundle-r98.test.cjs`, `weapons-r98.test.cjs`, `weapons-save-r98-browser.cjs`. O patch relata 1187 testes Node aprovados; revalidação desta integração pendente.
+
