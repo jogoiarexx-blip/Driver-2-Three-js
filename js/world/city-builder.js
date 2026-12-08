@@ -194,6 +194,7 @@
                 this.chicagoR43BlockLoop=null;
                 this.chicagoPS1StreetNetwork=null;
                 this.chicagoSourceGround=null;
+                this.outerStreets=null;
                 this.chicagoOuterStreets=null;
                 this.chicagoReferenceNorthStem=null;
                 this.chicagoReferenceNorthContinuation=null;
@@ -250,6 +251,7 @@
                 // 1. Base de Asfalto da Cidade
                 const terrain=this.worldTerrain||{minX:-420,maxX:420,minZ:-420,maxZ:420};
                 const terrainWidth=terrain.maxX-terrain.minX,terrainDepth=terrain.maxZ-terrain.minZ;
+                if(this.preset.id==='havana')asphTex.repeat.y*=terrainDepth/840;
                 const terrainX=(terrain.minX+terrain.maxX)/2,terrainZ=(terrain.minZ+terrain.maxZ)/2;
                 const groundGeo = new THREE.PlaneGeometry(terrainWidth,terrainDepth);
                 groundGeo.rotateX(-Math.PI / 2);
@@ -708,9 +710,12 @@
                 if(this.preset.id==='rio' &&
                     typeof DriverRioOverhaul!=='undefined')
                     DriverRioOverhaul.buildCity(this);
-                if(this.preset.id==='havana' &&
-                    typeof DriverHavanaOverhaul!=='undefined')
-                    DriverHavanaOverhaul.buildCity(this);
+                if(this.preset.id==='havana'){
+                    if(typeof DriverHavanaOverhaul!=='undefined')
+                        DriverHavanaOverhaul.buildCity(this);
+                    if(typeof DriverHavanaOuterStreets!=='undefined')
+                        DriverHavanaOuterStreets.build(this);
+                }
                 if(this.preset.id==='vegas' &&
                     typeof DriverVegasOverhaul!=='undefined')
                     DriverVegasOverhaul.buildCity(this);

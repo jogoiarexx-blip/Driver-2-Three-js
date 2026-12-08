@@ -10,12 +10,15 @@ test('limites retangulares incluem a fonte completa e o cenário anterior sem es
  for(const x of [-410,410])for(const z of [-410,410])assert(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ);
  assert(b.maxZ>1300);assert(b.maxX<600);
 });
-test('troca de cidade restaura limites antigos e colisão não permite sair pelo lado estreito',()=>{
+test('troca de cidade aplica os limites de cada mapa e bloqueia as bordas laterais',()=>{
  assert(World);const City=vm.runInNewContext(fs.readFileSync('js/world/city-builder.js','utf8')+'\nCityBuilder',{});
  const c=Object.create(City.prototype);c.preset={id:'chicago'};World.apply(c);c.interiorArea=()=>null;c.buildingBoxes=[];
  assert(!c.isPointBlocked(-380,600,1.55,0));assert(c.isPointBlocked(c.worldBounds.maxX+1,600,1.55,0));
- c.preset={id:'havana'};World.apply(c);assert.equal(c.worldLimit,410);assert(c.isPointBlocked(0,600,1.55,0));
- for(const id of ['havana','vegas','rio'])assert.deepEqual(World.bounds(id),{minX:-410,maxX:410,minZ:-410,maxZ:410});
+ c.preset={id:'havana'};World.apply(c);
+ assert.deepEqual(c.worldBounds,{minX:-410,maxX:410,minZ:-410,maxZ:744});
+ assert(!c.isPointBlocked(0,720,1.55,0));
+ assert(c.isPointBlocked(0,745,1.55,0)&&c.isPointBlocked(-411,600,1.55,0));
+ for(const id of ['vegas','rio'])assert.deepEqual(World.bounds(id),{minX:-410,maxX:410,minZ:-410,maxZ:410});
 });
 test('arterial atravessa a antiga borda com ligação exata ao norte da R19',()=>{
  assert(Road,'arterial ausente');const p=Road.plan();assert.deepEqual(p.points[0],R19.plans().continuation.points.at(-1));

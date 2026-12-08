@@ -35,10 +35,11 @@ class DriverDistrictBannerR95 {
         const g=this.game;
         if(g.loadingActive||!g.city)return;
         const p=g.getPlayerPosition?.();if(!p||g.interiorPlace)return;
-        const onOuterStreet=p.z>420&&g.city.chicagoOuterStreets&&
-            DriverChicagoOuterStreets.contains(g.city,p.x,p.z);
+        const onOuterStreet=g.city.outerStreets&&p.z>DriverOuterStreetNetwork.START_Z&&
+            DriverOuterStreetNetwork.contains(g.city,p.x,p.z);
         const name=onOuterStreet?
-            (p.x<-320?'SETOR OESTE':p.x>=235?'ORLA NORTE':'CHICAGO NORTE'):
+            (g.currentCityKey==='havana'?DriverHavanaOuterStreets.districtAt(p.x):
+                p.x<-320?'SETOR OESTE':p.x>=235?'ORLA NORTE':'CHICAGO NORTE'):
             DriverDistrictBannerR95.districtAt(g.currentCityKey,p.x,p.z);
         if(name===this.current)return;
         this.current=name;

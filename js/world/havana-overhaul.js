@@ -167,13 +167,14 @@ class DriverHavanaOverhaul {
         }
         // Mar aberto na borda do mapa: só cenário, x<-430, não
         // confundir com a área navegável nem alterar isWaterAt().
+        const seaMinZ=-380,seaMaxZ=city.worldTerrain?.maxZ??380;
         const sea=new THREE.Mesh(
-            new THREE.PlaneGeometry(170,760),
+            new THREE.PlaneGeometry(170,seaMaxZ-seaMinZ),
             new THREE.MeshBasicMaterial({color:0x227e92,
                 transparent:true,opacity:.91,
                 depthWrite:false,side:THREE.DoubleSide}));
         sea.rotation.x=-Math.PI/2;
-        sea.position.set(-502,.045,0);
+        sea.position.set(-502,.045,(seaMinZ+seaMaxZ)/2);
         sea.name='havana-sea-backdrop';
         city.cityGroup.add(sea);
         return DriverSpecialStructures.pack(city.cityGroup,parts,

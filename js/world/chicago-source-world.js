@@ -3,8 +3,8 @@
  */
 class DriverChicagoSourceWorld {
     static get source(){return typeof DriverChicagoSourceWorldR20!=='undefined'?DriverChicagoSourceWorldR20:this.sourceData;}
-    static bounds(id){return id==='chicago'?{...this.source.playBounds}:{minX:-410,maxX:410,minZ:-410,maxZ:410};}
-    static terrain(id){return id==='chicago'?{...this.source.groundBounds}:{minX:-420,maxX:420,minZ:-420,maxZ:420};}
+    static bounds(id){return id==='chicago'?{...this.source.playBounds}:{minX:-410,maxX:410,minZ:-410,maxZ:id==='havana'?744:410};}
+    static terrain(id){return id==='chicago'?{...this.source.groundBounds}:{minX:-420,maxX:420,minZ:-420,maxZ:id==='havana'?760:420};}
     static apply(city){
         city.worldBounds=this.bounds(city.preset?.id);city.worldTerrain=this.terrain(city.preset?.id);
         city.worldLimit=Math.max(...Object.values(city.worldBounds).map(Math.abs));

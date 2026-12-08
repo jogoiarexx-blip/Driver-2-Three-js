@@ -29,11 +29,14 @@ class DriverHomeSave {
         const number=Number(value);
         return Number.isFinite(number)?Math.min(max,Math.max(min,number)):defaultValue;
     }
-    static position(vehicle) {
+    static maxSaveZ(city) {
+        return Math.max(500,city?.worldBounds?.maxZ??500);
+    }
+    static position(vehicle,city) {
         return {
             x:this.bounded(vehicle.x,-1500,1500),
             y:this.bounded(vehicle.y,0,150),
-            z:this.bounded(vehicle.z,-500,500),
+            z:this.bounded(vehicle.z,-500,this.maxSaveZ(city)),
             heading:this.bounded(vehicle.heading,-30,30),
             speed:this.bounded(vehicle.speed,-100,100),
             damage:this.bounded(vehicle.damage,0,100),
@@ -66,7 +69,7 @@ class DriverHomeSave {
                 .filter(p=>p.r83Blueprint||p.r84Blueprint).map(p=>[
                     p.id,(p.r83Blueprint||p.r84Blueprint).doors.map(d=>d.open)])),
             tanner:{x:t.x,y:t.y,z:t.z,heading:game.tanner.heading},
-            vehicles:game.vehicles.map(v=>DriverHomeSave.position(v)),
+            vehicles:game.vehicles.map(v=>DriverHomeSave.position(v,game.city)),
             playerIndex:Math.max(0,game.vehicles.indexOf(game.playerCar)),
             secretGateOpen:!!game.city.secretGateOpen,
             mission:{
@@ -162,9 +165,9 @@ class DriverHomeSave {
     }
     // Centralize save sanitization: early and late-spawned vehicles must
     // restore the very same validated physics, damage and breakaway state.
-    static applyVehicleState(car,raw) {
+    static applyVehicleState(car,raw,city) {
         if(!car||!raw)return false;
-        const safe=DriverHomeSave.position(raw);
+        const safe=DriverHomeSave.position(raw,city);
         Object.assign(car,safe);
         car.speed=safe.speed;
         car.breakawayFlags={...safe.breakawayFlags};
@@ -189,7 +192,7 @@ class DriverHomeSave {
         const pending=game?._pendingVehicleRestore;
         if(!Array.isArray(pending)||!pending.length)return false;
         const state=pending.shift();
-        DriverHomeSave.applyVehicleState(car,state);
+        DriverHomeSave.applyVehicleState(car,state,game.city);
         if(game._pendingPlayerVehicleIndex===game.vehicles.indexOf(car)) {
             game.playerCar=car;
             game._pendingPlayerVehicleIndex=null;
@@ -231,11 +234,11 @@ class DriverHomeSave {
                 game.activateCaineVans();
         }
         for(let i=0;i<Math.min(data.vehicles.length,game.vehicles.length);i++)
-            DriverHomeSave.applyVehicleState(game.vehicles[i],data.vehicles[i]);
+            DriverHomeSave.applyVehicleState(game.vehicles[i],data.vehicles[i],game.city);
         // Wrigley Car spawns when its sector becomes ready in a later frame.
         // Keep the remaining snapshots until that real vehicle is created.
         const pending=data.vehicles.slice(game.vehicles.length)
-            .map(raw=>DriverHomeSave.position(raw));
+            .map(raw=>DriverHomeSave.position(raw,game.city));
         game._pendingVehicleRestore=pending.length?pending:null;
         const index=Math.floor(DriverHomeSave.bounded(
             data.playerIndex,0,data.vehicles.length-1));
@@ -320,7 +323,7 @@ class DriverHomeSave {
         game.tanner.setPosition(
             DriverHomeSave.bounded(t.x,-1500,1500),
             DriverHomeSave.bounded(t.y,0,150),
-            DriverHomeSave.bounded(t.z,-500,500),
+            DriverHomeSave.bounded(t.z,-500,DriverHomeSave.maxSaveZ(game.city)),
             DriverHomeSave.bounded(t.heading,-30,30)
         );
         game.tanner.setVisible(game.mode==='on_foot');

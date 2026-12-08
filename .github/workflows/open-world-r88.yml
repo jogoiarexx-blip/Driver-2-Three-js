@@ -22,6 +22,9 @@ on:
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
       - 'js/world/chicago-outer-streets.js'
+      - 'js/world/havana-outer-streets.js'
+      - 'js/world/outer-street-network.js'
+      - 'tests/havana-outer-streets-browser.cjs'
       - 'tests/chicago-outer-streets-browser.cjs'
       - 'tests/city-identity-r91*.cjs'
       - 'js/input/driver-gamepad.js'
@@ -68,6 +71,9 @@ on:
       - 'js/world/regional-city-identity-r91.js'
       - 'js/world/city-builder.js'
       - 'js/world/chicago-outer-streets.js'
+      - 'js/world/havana-outer-streets.js'
+      - 'js/world/outer-street-network.js'
+      - 'tests/havana-outer-streets-browser.cjs'
       - 'tests/chicago-outer-streets-browser.cjs'
       - 'tests/city-identity-r91*.cjs'
       - 'js/input/driver-gamepad.js'
@@ -192,6 +198,11 @@ jobs:
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/
         run: node tests/chicago-outer-streets-browser.cjs
+      - name: Havana outer streets, map, GPS and save in real Chromium
+        if: ${{ !cancelled() }}
+        env:
+          DRIVER_QA_URL: http://127.0.0.1:4173/
+        run: node tests/havana-outer-streets-browser.cjs
       - name: Relative performance probe (SwiftShader, comparison only)
         env:
           DRIVER_QA_URL: http://127.0.0.1:4173/

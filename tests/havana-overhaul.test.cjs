@@ -128,7 +128,7 @@ test('Capitólio e Plaza da Revolução têm detalhes próprios',()=>{
 test('construtor, scripts e escala de alturas permanecem compatíveis',()=>{
     const builder=read('js/world/city-builder.js');
     const html=read('index.html');
-    assert(html.includes('src="./js/world/havana-overhaul.js"'));
+    assert.match(html,/src="\.\/js\/world\/havana-overhaul\.js(?:\?[^"]*)?"/);
     assert(html.indexOf('havana-overhaul.js')<html.indexOf('city-builder.js'));
     for(const pattern of [
         /DriverHavanaOverhaul\.buildCity\(this\)/,

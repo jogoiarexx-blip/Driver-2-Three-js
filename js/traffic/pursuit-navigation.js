@@ -20,11 +20,12 @@ class DriverPursuitNavigation {
     }
     static clear(city,a,b){
         if(!a||!b||this.closedDrawbridge(city,a,b))return false;
-        if(city.chicagoOuterStreets&&Math.max(a.z,b.z)>420){
+        if(city.outerStreets&&Math.max(a.z,b.z)>DriverOuterStreetNetwork.START_Z){
             const samples=Math.max(1,Math.ceil(this.distance(a,b)/3));
             for(let i=0;i<=samples;i++){
                 const t=i/samples,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-                if(z>420&&!DriverChicagoOuterStreets.contains(city,x,z))return false;
+                if(z>DriverOuterStreetNetwork.START_Z&&
+                    !DriverOuterStreetNetwork.contains(city,x,z))return false;
             }
         }
         if(typeof DriverRoadGeometry!=='undefined')
@@ -43,9 +44,9 @@ class DriverPursuitNavigation {
         if(!a||!b||this.distance(a,b)>this.STEP+.01||
             this.closedDrawbridge(city,a,b))return false;
         if(a.x!==b.x&&a.z!==b.z)return false;
-        if(city.chicagoOuterStreets&&Math.max(a.z,b.z)>420){
-            const key=DriverChicagoOuterStreets.edgeKey(a,b);
-            if(!city.chicagoOuterStreets.edges.has(key))return false;
+        if(city.outerStreets&&Math.max(a.z,b.z)>DriverOuterStreetNetwork.START_Z){
+            const key=DriverOuterStreetNetwork.edgeKey(a,b);
+            if(!city.outerStreets.edges.has(key))return false;
         }
         const axis=a.x===b.x?'z':'x';
         const sign=axis==='z'?Math.sign(b.z-a.z):Math.sign(b.x-a.x);
@@ -64,11 +65,9 @@ class DriverPursuitNavigation {
         if(!city||!from||!goal)return null;
         const limit=Math.min(this.LIMIT,Math.max(80,
             Number(city.roadExtent)||this.LIMIT));
-        // R96 (CP02): rotas até setores além de ±320 m (mundo Chicago 992×1824 m).
-        // Só ativa quando origem ou destino estão fora da malha antiga, então o
-        // comportamento de todas as missões atuais fica idêntico.
+        // Usar os limites da cidade apenas nas rotas que saem da grade central.
         const wb=city.worldBounds;
-        const wide=!!wb&&city.preset?.id==='chicago'&&[from,goal].some(p=>
+        const wide=!!wb&&(city.preset?.id==='chicago'||city.outerStreets)&&[from,goal].some(p=>
             Math.abs(p.x)>limit||Math.abs(p.z)>limit);
         const minAxis=n=>Math.ceil((n+20)/this.STEP)*this.STEP;
         const maxAxis=n=>Math.floor((n-20)/this.STEP)*this.STEP;
