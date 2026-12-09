@@ -141,12 +141,16 @@
                 this.districtChunks=new Map();
                 this.districtTextureCache=new Map();
                 this.districtMaterialCache=new Map();
+                this.districtFacadeAtlas=null;
+                this.districtShopAtlas=null;
+                this.driverSurfaceState=null;
                 this.lodStats=null;
                 this.lodSeconds=0;
                 this.roadAudit=null;
                 this.waterFoamMaterial=null;
                 this.coastVisuals=null;
                 this.parkGeometryCache=null;
+                this.propVisuals=new Map();
                 this.destructibleProps = [];
                 this.debrisPieces=[];
                 this.debrisGeometry=null;
@@ -267,8 +271,14 @@
                 // Textura-base não contém linhas: pintura é independente.
                 if(typeof DriverRoadSurface!=='undefined')
                     DriverRoadSurface.buildAsphalt(this);
-                this.buildRoadMarkings();
-                DriverStreetFurniture.build(this);
+                if(this.preset.id==='chicago'&&typeof DriverSectorInstances!=='undefined'&&
+                    typeof DriverRoadSurface!=='undefined'){
+                    const crosswalks=DriverStreetFurniture.build(this,true);
+                    DriverRoadSurface.buildMarkings(this,crosswalks);
+                }else{
+                    this.buildRoadMarkings();
+                    DriverStreetFurniture.build(this);
+                }
                 // R3: um halo compartilhado e um lote de luz no chão; sem PointLight por poste.
                 if(this.preset.id==='chicago'&&typeof DriverChicagoNightLights!=='undefined')
                     DriverChicagoNightLights.installStreets(this);
@@ -370,6 +380,8 @@
                     color:chicagoPavement?0xffffff:sidewalkColor,
                     ...(chicagoPavement?{map:chicagoPavement}:{})
                 });
+                if(chicagoPavement&&typeof DriverCityTextures!=='undefined')
+                    DriverCityTextures.watch(this,sidewalkMat,'sidewalk-chicago');
                 const sidewalkPositions=[];
                 const coords = [];
                 for(let p=-320;p<=320;p+=80) coords.push(p);
@@ -729,6 +741,7 @@
             }
 
             buildDistrictRepresentations(sidewalkPositions,sidewalkMat) {
+                if(typeof DriverSectorInstances!=='undefined')this.batchDestructibleProps();
                 if(sidewalkPositions.length){
                     const sidewalks=new THREE.InstancedMesh(
                         new THREE.BoxGeometry(50,.35,50),
@@ -742,7 +755,9 @@
                     sidewalks.instanceMatrix.needsUpdate=true;
                     sidewalks.frustumCulled=false;
                     sidewalks.receiveShadow=true;
-                    this.cityGroup.add(sidewalks);
+                    if(typeof DriverSectorInstances!=='undefined')
+                        DriverSectorInstances.add(this.cityGroup,sidewalks);
+                    else this.cityGroup.add(sidewalks);
                 }
 
                 this.buildParkAmenities();
@@ -797,7 +812,15 @@
             buildNearDistrict(chunk){
                 const group=new THREE.Group();
                 group.name='district-detail-'+chunk.id;
-                // Uma malha instanciada por paleta em vez de uma por prédio.
+                if(typeof DriverCityAtlas!=='undefined')DriverCityAtlas.facades(this,chunk,group);
+                else this.buildLegacyDistrictFacades(chunk,group);
+                this.addDistrictFacadeDetails(chunk,group);
+                group.visible=false;
+                this.cityGroup.add(group);
+                return group;
+            }
+
+            buildLegacyDistrictFacades(chunk,group){
                 const byPalette=new Map();
                 for(const building of chunk.buildings){
                     if(!byPalette.has(building.palette))
@@ -829,15 +852,21 @@
                     mesh.frustumCulled=!!(chunk.geometry?.boundingSphere);
                     group.add(mesh);
                 }
+            }
+
+            addDistrictFacadeDetails(chunk,group){
                 const legacyBuildings=chunk.buildings.filter(b=>!b.planned);
+                const facadeParts=this.preset.id==='chicago'&&typeof DriverSpecialStructures!=='undefined'?[]:null;
                 UrbanDistricts.decorate(this,legacyBuildings,group);
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoCityPlan!=='undefined')
-                    DriverChicagoCityPlan.detailDistrict(this,chunk.buildings,group);
+                    DriverChicagoCityPlan.detailDistrict(this,chunk.buildings,group,facadeParts);
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoBlockGeneratorR78!=='undefined')
                     DriverChicagoBlockGeneratorR78.decorateChunk(
-                        this,chunk.buildings,group);
+                        this,chunk.buildings,group,facadeParts);
+                if(facadeParts?.length)
+                    DriverSpecialStructures.pack(group,facadeParts,'chicago-district-facade-details');
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoStreetTextures!=='undefined')
                     DriverChicagoStreetTextures.decorateShops(
@@ -863,9 +892,6 @@
                     typeof DriverVegasOverhaul!=='undefined')
                     DriverVegasOverhaul.detailDistrict(this,
                         chunk.buildings,group);
-                group.visible=false;
-                this.cityGroup.add(group);
-                return group;
             }
 
             updateDistrictLOD(dt,focus,force=false) {
@@ -974,17 +1000,15 @@
                     new THREE.MeshLambertMaterial({ color: 0x161b25 }), count
                 );
                 const bulbColors = [0xef4444, 0xf59e0b, 0x22c55e];
-                const bulbs = bulbColors.map(() => new THREE.InstancedMesh(
-                    new THREE.SphereGeometry(0.20, 7, 5),
-                    new THREE.MeshBasicMaterial({ color: 0xffffff }), count
-                ));
+                const bulbGeometry=new THREE.SphereGeometry(0.20,7,5);
+                const bulbMaterial=new THREE.MeshBasicMaterial({color:0xffffff});
+                const bulbs=new THREE.InstancedMesh(bulbGeometry,bulbMaterial,count*bulbColors.length);
                 const mat = new THREE.Matrix4();
                 locations.forEach((loc, i) => {
                     poles.setMatrixAt(i, mat.makeTranslation(loc.x, 2.1, loc.z));
                     housings.setMatrixAt(i, mat.makeTranslation(loc.x, 3.65, loc.z));
-                    bulbs.forEach((bulb, k) => {
-                        bulb.setMatrixAt(i, mat.makeTranslation(loc.x, 4.05 - k * 0.4, loc.z + 0.30));
-                    });
+                    for(let k=0;k<bulbColors.length;k++)
+                        bulbs.setMatrixAt(i*bulbColors.length+k,mat.makeTranslation(loc.x,4.05-k*.4,loc.z+.30));
                 });
                 // R50: carcaça com viseira e pedestal, mantendo os
                 // sinais antigos e a lógica de mudança de cores.
@@ -1004,11 +1028,19 @@
                 visors.instanceMatrix.needsUpdate=true;
                 poles.instanceMatrix.needsUpdate = true;
                 housings.instanceMatrix.needsUpdate = true;
-                bulbs.forEach(b => { b.instanceMatrix.needsUpdate = true; });
+                bulbs.instanceMatrix.needsUpdate=true;
                 this.signalBulbs = bulbs;
+                this.signalBulbSectors=null;
                 this.signalPositions = locations;
-                this.cityGroup.add(poles, housings, feet, visors, ...bulbs);
                 this.refreshTrafficLights(true);
+                if(typeof DriverSectorInstances!=='undefined'){
+                    const hardware=DriverSectorInstances.hardware([[poles,0,2.1,0],
+                        [housings,0,3.65,0],[feet,0,.28,0],[visors,0,4.35,.13]],
+                        locations.map(({x,z})=>[x,z]));
+                    hardware.name='traffic-signal-hardware';
+                    DriverSectorInstances.add(this.cityGroup,hardware,240);
+                    this.signalBulbSectors=DriverSectorInstances.add(this.cityGroup,bulbs,240);
+                }else this.cityGroup.add(poles,housings,feet,visors,bulbs);
             }
 
             getTrafficPhase() {
@@ -1030,13 +1062,14 @@
                 this.signalPositions.forEach((loc, i) => {
                     const activeColor = loc.axis === 'z' ? (step === 0 ? 2 : step === 1 ? 1 : 0) :
                         (step === 2 ? 2 : step === 3 ? 1 : 0);
-                    this.signalBulbs.forEach((bulb, index) => {
-                        bulb.setColorAt(i, index === activeColor ? bright[index] : dim);
-                    });
+                    for(let index=0;index<bright.length;index++){
+                        const slot=i*bright.length+index;
+                        const target=this.signalBulbSectors?.slots?.[slot];
+                        (target?.mesh||this.signalBulbs).setColorAt(target?.index??slot,index===activeColor?bright[index]:dim);
+                    }
                 });
-                this.signalBulbs.forEach(bulb => {
-                    if (bulb.instanceColor) bulb.instanceColor.needsUpdate = true;
-                });
+                for(const mesh of this.signalBulbSectors?.meshes||[this.signalBulbs])
+                    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
             }
 
             buildRioLandmarks() {
@@ -1142,8 +1175,7 @@
             }
 
 
-            // Mobiliário e pavimentação de todos os parques em somente dois
-            // batches globais. Preserva áreas de caminhada e bancos utilizáveis.
+            // Mobiliário e pavimentação dos parques compartilham recursos.
             buildParkAmenities() {
                 if(!this.benches.length)return;
                 const city=this.preset.id,solid=[],accents=[];
@@ -1206,7 +1238,9 @@
                     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
                     mesh.frustumCulled=false;
                     mesh.name='park-amenities-'+city+(isAccent?'-flowers':'-paths');
-                    this.cityGroup.add(mesh);
+                    if(typeof DriverSectorInstances!=='undefined')
+                        DriverSectorInstances.add(this.cityGroup,mesh,160);
+                    else this.cityGroup.add(mesh);
                 }
             }
 
@@ -1258,14 +1292,24 @@
                     };
                 }
                 const cache=this.parkGeometryCache;
-                for(let i=-1;i<=1;i+=2){
-                    for(let j=-1;j<=1;j+=2){
-                        const tx=cx+i*12,tz=cz+j*12;
-                        const trunk=new THREE.Mesh(cache.trunkGeo,cache.trunkMat);
-                        trunk.position.set(tx,desert?2.3:tropical?2.8:1.9,tz);
-                        const crown=new THREE.Mesh(cache.crownGeo,cache.leafMat);
-                        crown.position.set(tx,desert?4.1:tropical?6.0:5.5,tz);
-                        this.cityGroup.add(trunk,crown);
+                const trees=[];
+                for(const dx of [-12,12])for(const dz of [-12,12])trees.push([cx+dx,cz+dz]);
+                for(const [geometry,material,y] of [
+                    [cache.trunkGeo,cache.trunkMat,desert?2.3:tropical?2.8:1.9],
+                    [cache.crownGeo,cache.leafMat,desert?4.1:tropical?6:5.5]
+                ]){
+                    if(typeof DriverSectorInstances!=='undefined'){
+                        const mesh=new THREE.InstancedMesh(geometry,material,trees.length);
+                        const matrix=new THREE.Matrix4();
+                        trees.forEach(([x,z],i)=>mesh.setMatrixAt(i,matrix.makeTranslation(x,y,z)));
+                        mesh.name='park-trees-'+this.preset.id;
+                        DriverSectorInstances.add(this.cityGroup,mesh,160);
+                    }else{
+                        for(const [x,z] of trees){
+                            const mesh=new THREE.Mesh(geometry,material);
+                            mesh.position.set(x,y,z);
+                            this.cityGroup.add(mesh);
+                        }
                     }
                 }
 
@@ -1919,7 +1963,11 @@
 
             spawnDestructibleProp(x, z, type) {
                 let mesh;
-                if (type === 'cone') {
+                const shared=this.propVisuals?.get(type);
+                if(shared){
+                    mesh=new THREE.Mesh(shared.geometry,shared.material);
+                    mesh.position.set(x,shared.y,z);
+                }else if (type === 'cone') {
                     mesh = new THREE.Mesh(
                         new THREE.ConeGeometry(0.45, 1.15, 6),
                         new THREE.MeshLambertMaterial({ color: 0xf97316 })
@@ -1931,6 +1979,14 @@
                         new THREE.MeshLambertMaterial({color:0x9a6538})
                     );
                     mesh.position.set(x,.53,z);
+                }else if(type==='fence'&&typeof DriverSectorInstances!=='undefined'){
+                    const material=new THREE.MeshLambertMaterial({color:0x737f8d});
+                    const rail={geometry:new THREE.BoxGeometry(5,.16,.16),material};
+                    const post={geometry:new THREE.BoxGeometry(.19,1.65,.19),material};
+                    const fence=DriverSectorInstances.hardware([[rail,0,.65,0],
+                        [rail,0,1.27,0],[post,-2.4,.83,0],[post,2.4,.83,0]],[[0,0]]);
+                    mesh=new THREE.Mesh(fence.geometry,fence.material);
+                    mesh.position.set(x,0,z);
                 }else if(type==='fence'){
                     mesh=new THREE.Group();
                     const fenceMat=new THREE.MeshLambertMaterial({color:0x737f8d});
@@ -1952,10 +2008,35 @@
                     );
                     mesh.position.set(x, 0.6, z);
                 }
+                if(!shared&&mesh.isMesh)this.propVisuals?.set(type,{geometry:mesh.geometry,
+                    material:mesh.material,y:mesh.position.y});
                 this.cityGroup.add(mesh);
                 this.destructibleProps.push({
                     mesh, type, x, z, vx:0, vy:0, vz:0, hit:false
                 });
+            }
+
+            batchDestructibleProps(){
+                const groups=new Map();
+                for(const prop of this.destructibleProps){
+                    if(!prop.mesh?.isMesh||prop.hit||prop.renderSlot)continue;
+                    if(!groups.has(prop.type))groups.set(prop.type,[]);
+                    groups.get(prop.type).push(prop);
+                }
+                for(const [type,props] of groups){
+                    const {geometry,material}=props[0].mesh;
+                    const source=new THREE.InstancedMesh(geometry,material,props.length);
+                    source.name='street-props-'+type;
+                    props.forEach(({mesh},index)=>{
+                        mesh.updateMatrix();
+                        source.setMatrixAt(index,mesh.matrix);
+                    });
+                    const {slots}=DriverSectorInstances.add(this.cityGroup,source,200);
+                    props.forEach((prop,index)=>{
+                        prop.renderSlot=slots[index];
+                        this.cityGroup.remove(prop.mesh);
+                    });
+                }
             }
 
             shatterProp(prop,impactSpeed){
@@ -1964,6 +2045,7 @@
                 if(prop.type==='pole'){
                     DriverStreetFurniture.hidePole(prop);
                 } else if(prop.mesh) {
+                    if(prop.renderSlot)DriverSectorInstances.hide(prop.renderSlot);
                     prop.mesh.visible=false;
                 }
                 const count=prop.type==='pole'?3:
@@ -2073,6 +2155,11 @@
                                 if(impact>14 || p.type==='crate' ||
                                     p.type==='pole' || p.type==='fence')
                                     this.shatterProp(p,impact);
+                                else if(p.renderSlot){
+                                    DriverSectorInstances.hide(p.renderSlot);
+                                    p.renderSlot=null;
+                                    this.cityGroup.add(p.mesh);
+                                }
                                 if(p.type==='crate' || p.type==='pole' ||
                                     p.type==='fence'){
                                     const factor=p.type==='pole'?.69:

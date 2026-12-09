@@ -22,7 +22,7 @@ class DriverStreetFurniture {
         prop.hidden=true;
         return true;
     }
-    static build(city) {
+    static build(city, collectCrosswalks=false) {
         const positions = [];
         const crosswalks = [];
         // R3: postes e faixas não ficam suspensos nos braços do Rio Chicago.
@@ -65,28 +65,7 @@ class DriverStreetFurniture {
                 if(dry(x+16,rightZ))positions.push([x+16,rightZ]);
             }
         }
-        const stripe = new THREE.InstancedMesh(
-            new THREE.PlaneGeometry(.95,2.65),
-            new THREE.MeshBasicMaterial({
-                color: 0xd6d5c9, side: THREE.DoubleSide,
-                transparent:true,opacity:.76,
-                depthWrite: false, polygonOffset:true, polygonOffsetFactor:-2
-            }),crosswalks.length
-        );
         const obj = new THREE.Object3D();
-        // Plano em XZ; rotacionar ao redor de Y para cruzamentos leste/oeste.
-        if(stripe.geometry && typeof stripe.geometry.rotateX==='function')
-            stripe.geometry.rotateX(-Math.PI/2);
-        crosswalks.forEach((p,i)=>{
-            obj.position.set(p.x,.081,p.z);
-            obj.rotation.set(0,p.alongX?0:Math.PI/2,0);
-            obj.scale.set(1,1,1);
-            obj.updateMatrix();
-            stripe.setMatrixAt(i,obj.matrix);
-        });
-        stripe.instanceMatrix.needsUpdate=true;
-        stripe.frustumCulled=false;
-        stripe.name='road-crosswalk-zebra';
 
         const pole = new THREE.InstancedMesh(
             new THREE.CylinderGeometry(0.12,0.15,5.8,6),
@@ -108,6 +87,10 @@ class DriverStreetFurniture {
             new THREE.BoxGeometry(1.15,.13,.17),
             new THREE.MeshLambertMaterial({color:0x78838a}),positions.length
         );
+        for(const mesh of [pole,bulb,base,arm]){
+            mesh.frustumCulled=false;
+            mesh.castShadow=false;
+        }
         positions.forEach(([x,z],i)=>{
             obj.rotation.set(0,0,0);obj.scale.set(1,1,1);
             obj.position.set(x,2.9,z);obj.updateMatrix();pole.setMatrixAt(i,obj.matrix);
@@ -119,19 +102,29 @@ class DriverStreetFurniture {
         bulb.instanceMatrix.needsUpdate=true;
         base.instanceMatrix.needsUpdate=true;
         arm.instanceMatrix.needsUpdate=true;
+        let hardwareSlots=null,lampSlots=null;
+        if(typeof DriverSectorInstances!=='undefined'){
+            const hardware=DriverSectorInstances.hardware([[pole,0,2.9,0],
+                [base,0,.35,0],[arm,.53,5.65,0]],positions);
+            hardware.name='street-posts-'+city.preset.id;
+            hardwareSlots=DriverSectorInstances.add(city.cityGroup,hardware,240,positions).slots;
+            lampSlots=DriverSectorInstances.add(city.cityGroup,bulb,240,positions).slots;
+        }
         // Uma referência sem alterar o registro de colisões original.
         if(city?.preset?.id==='chicago'){
             city.streetLampPositions=positions;
             city.streetLampBulb=bulb;
         }
-        // Postes visuais instanciados continuam em apenas duas draw calls.
-        // O registro individual permite derrubar somente a instância
-        // atingida, sem recalcular nem esconder os demais postes.
+        // Cada parte do poste usa o mesmo índice local dentro do setor.
         if(Array.isArray(city.destructibleProps))positions.forEach(([x,z],index)=>{
+            const pieces=hardwareSlots?{
+                poleMesh:hardwareSlots[index].mesh,lampMesh:lampSlots[index].mesh,
+                armMesh:null,baseMesh:null
+            }:{poleMesh:pole,lampMesh:bulb,armMesh:arm,baseMesh:base};
             city.destructibleProps.push({
                 type:'pole',x,z,hit:false,shattered:false,
-                instanceIndex:index,poleMesh:pole,lampMesh:bulb,
-                armMesh:arm,baseMesh:base,mesh:null
+                nightIndex:index,instanceIndex:hardwareSlots?.[index].index??index,
+                ...pieces,mesh:null
             });
         });
 
@@ -167,15 +160,40 @@ class DriverStreetFurniture {
                 mesh.frustumCulled=false;
                 mesh.castShadow=false;
                 mesh.name='street-signs-'+city.preset.id;
-                city.cityGroup.add(mesh);
+                if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,mesh,240);
+                else city.cityGroup.add(mesh);
             }
         }
 
-        // Sem sombras/luzes físicas adicionais para preservar desempenho móvel.
-        for (const mesh of [stripe,pole,bulb,base,arm]) {
-            mesh.frustumCulled=false;
-            mesh.castShadow=false;
-            city.cityGroup.add(mesh);
-        }
+        if(!hardwareSlots)for(const mesh of [pole,bulb,base,arm])city.cityGroup.add(mesh);
+        if(!collectCrosswalks)this.drawCrosswalks(city,crosswalks,obj);
+        return crosswalks;
+    }
+
+    static drawCrosswalks(city,crosswalks,obj){
+        const stripe = new THREE.InstancedMesh(
+            new THREE.PlaneGeometry(.95,2.65),
+            new THREE.MeshBasicMaterial({
+                color:0xb4b3aa, side: THREE.FrontSide,
+                depthWrite: false, polygonOffset:true, polygonOffsetFactor:-2
+            }),crosswalks.length
+        );
+        // Plano em XZ; rotacionar ao redor de Y para cruzamentos leste/oeste.
+        if(stripe.geometry && typeof stripe.geometry.rotateX==='function')
+            stripe.geometry.rotateX(-Math.PI/2);
+        crosswalks.forEach((p,i)=>{
+            obj.position.set(p.x,.081,p.z);
+            obj.rotation.set(0,p.alongX?0:Math.PI/2,0);
+            obj.scale.set(1,1,1);
+            obj.updateMatrix();
+            stripe.setMatrixAt(i,obj.matrix);
+        });
+        stripe.instanceMatrix.needsUpdate=true;
+        stripe.frustumCulled=false;
+        stripe.name='road-crosswalk-zebra';
+
+        stripe.castShadow=false;
+        if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,stripe,200);
+        else city.cityGroup.add(stripe);
     }
 }

@@ -16,6 +16,15 @@ class DriverUploadedVehicles {
         this.engine=engine;this.library=library;this.cache=new Map();
         this.queue=Promise.resolve();this.states={};this.boat=null;
     }
+    static loadRepositoryGLB(url,onLoad,onProgress,onError){
+        const loader=new THREE.GLTFLoader();
+        const loadOriginal=()=>loader.load(url,onLoad,onProgress,onError);
+        if(typeof MeshoptDecoder==='undefined'||!MeshoptDecoder.supported||
+            typeof loader.setMeshoptDecoder!=='function')return loadOriginal();
+        const name=url.slice(url.lastIndexOf('/')+1);
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        return loader.load('./assets/vehicles/packed/'+name,onLoad,onProgress,loadOriginal);
+    }
     // Veículos enviados pelo usuário participam do tráfego normal.
     // Cada ponto é uma faixa da grade existente (±4 do eixo da rua),
     // não uma vaga de estacionamento. Alternativas evitam água/obstáculos.
@@ -122,6 +131,70 @@ class DriverUploadedVehicles {
         });
         for(const tex of replacements.keys())tex.dispose();
     }
+    static combineBodyPrimitives(gltf,renderer){
+        // The quantized pickup and motorcycle store the same opaque body in
+        // sibling chunks with 16-bit indices. Join them on supported GPUs.
+        if(!renderer?.capabilities?.isWebGL2 &&
+            !renderer?.extensions?.has('OES_element_index_uint'))return;
+        const parser=gltf.parser,parents=[];
+        gltf.scene.traverse(node=>{
+            const reference=parser.associations.get(node);
+            const definition=reference?.type==='nodes'&&parser.json.nodes[reference.index];
+            const primitives=parser.json.meshes[definition?.mesh]?.primitives;
+            if(primitives?.length>1 && !definition.children?.length &&
+                node.children.length===primitives.length && node.children.every(child=>child.isMesh))
+                parents.push(node);
+        });
+        for(const parent of parents){
+            const parts=parent.children.slice(),first=parts[0];
+            if(Array.isArray(first.material)||first.material.transparent)continue;
+            const attributes=first.geometry.attributes;
+            const names=Object.keys(attributes);
+            if(!names.every(name=>attributes[name].array &&
+                !attributes[name].isInterleavedBufferAttribute))continue;
+            first.updateMatrix();
+            if(!parts.every(part=>{
+                part.updateMatrix();
+                const geo=part.geometry;
+                return part.material===first.material && part.matrix.equals(first.matrix) &&
+                    part.visible && part.children.length===0 && !part.isSkinnedMesh &&
+                    geo.index?.array instanceof Uint16Array &&
+                    geo.groups.length===0 && geo.drawRange.start===0 &&
+                    geo.drawRange.count===Infinity &&
+                    Object.keys(geo.morphAttributes).length===0 &&
+                    Object.keys(geo.attributes).length===names.length && names.every(name=>{
+                        const source=geo.attributes[name],target=attributes[name];
+                        return source?.array?.constructor===target.array.constructor &&
+                            !source.isInterleavedBufferAttribute && source.itemSize===target.itemSize &&
+                            source.normalized===target.normalized;
+                    });
+            }))continue;
+            const vertexCount=parts.reduce((count,part)=>count+part.geometry.attributes.position.count,0);
+            const indexCount=parts.reduce((count,part)=>count+part.geometry.index.count,0);
+            const indices=new Uint32Array(indexCount);
+            const combined=new THREE.BufferGeometry();
+            for(const name of names){
+                const {array,itemSize,normalized}=attributes[name];
+                const joined=new array.constructor(vertexCount*itemSize);
+                let offset=0;
+                for(const part of parts){
+                    const values=part.geometry.attributes[name].array;
+                    joined.set(values,offset);
+                    offset+=values.length;
+                }
+                combined.setAttribute(name,new THREE.BufferAttribute(joined,itemSize,normalized));
+            }
+            let vertexOffset=0,indexOffset=0;
+            for(const part of parts){
+                const {index,attributes}=part.geometry;
+                for(const indexValue of index.array)indices[indexOffset++]=indexValue+vertexOffset;
+                vertexOffset+=attributes.position.count;
+            }
+            combined.setIndex(new THREE.BufferAttribute(indices,1));
+            first.geometry=combined;
+            parent.remove(...parts.slice(1));
+        }
+    }
     getTemplate(id){
         if(!this.cache.has(id)){
             const definition=DriverUploadedVehicles.DEFINITIONS[id];
@@ -130,10 +203,13 @@ class DriverUploadedVehicles {
                 this.states[id]='loading';
                 if(!THREE.GLTFLoader){this.states[id]='unsupported';resolve(null);return;}
                 const fail=()=>{this.states[id]='missing';resolve(null);};
-                try{new THREE.GLTFLoader().load(definition.url,gltf=>{
+                try{DriverUploadedVehicles.loadRepositoryGLB(definition.url,gltf=>{
                     try{
                         const root=gltf.scene;if(!root)return fail();
                         DriverUploadedVehicles.resizeTextures(root);
+                        if(id==='pickup-new'||id==='motorcycle')
+                            DriverUploadedVehicles.combineBodyPrimitives(gltf,this.engine.renderer);
+                        if(typeof GPUResourceUtils!=='undefined')GPUResourceUtils.compactMeshIndices(root);
                         this.states[id]='ready';resolve(root);
                     }catch(_){fail();}
                 },undefined,fail);}catch(_){fail();}

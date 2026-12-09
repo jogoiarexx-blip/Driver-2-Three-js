@@ -12,7 +12,7 @@
  * Quadro local: origem no centro da base da porta, +x lateral, +z para a rua.
  */
 class DriverPlaceBuildingsR94 {
-    static cache={geo:new Map(),mat:new Map(),tex:new Map()};
+    static cache={geo:new Map(),mat:new Map(),tex:new Map(),sign:new Map()};
     static ROOMS=new Set(['casa','garagem','restaurante','taxi','oficina','concessionaria',
         'loja','hospital','delegacia','transportadora','clube','luxo']);
     static hasInterior(type){return this.ROOMS.has(type);}
@@ -180,8 +180,12 @@ class DriverPlaceBuildingsR94 {
     static sign(out,text,bg,fg,w,h,y,z=.09,icon=''){
         const tex=this.signTexture(text,bg,fg,icon);
         const frame=out.add(w+.18,h+.18,.12,0,y,z-.02,0x1f2937);
-        const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
-            new THREE.MeshBasicMaterial({map:tex}));
+        if(!this.cache.sign.has(tex)){
+            const material=new THREE.MeshBasicMaterial({map:tex});
+            material.userData.driverSharedMaterial=true;
+            this.cache.sign.set(tex,material);
+        }
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),this.cache.sign.get(tex));
         m.position.set(0,y,z+.05);out.group.children[0].add(m);
         return frame;
     }

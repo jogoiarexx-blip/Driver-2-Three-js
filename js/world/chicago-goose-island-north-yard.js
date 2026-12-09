@@ -118,13 +118,14 @@ class DriverChicagoGooseIslandNorthYard {
             obj.position.set(x,h/2,277.5);
             obj.name='goose-island-r6-industrial-'+(i+1);
             if(typeof DriverBuildingFacadeR92!=='undefined')
-                DriverBuildingFacadeR92.dress(obj,{style:'brick',seed:i});
+                DriverBuildingFacadeR92.dress(obj,{style:'brick',seed:i,batchCrown:true});
             group.add(obj);
             const bounds={minX:x-6.5,maxX:x+6.5,
                 minZ:266,maxZ:289};
             city.buildingBoxes.push(bounds);
             buildings.push(bounds);
         }
+        if(typeof DriverBuildingFacadeR92!=='undefined')DriverBuildingFacadeR92.batchCrowns(group);
         const markings=new THREE.MeshBasicMaterial({color:0xe7d38a});
         for(let z=255;z<=297;z+=13){
             const dash=new THREE.Mesh(

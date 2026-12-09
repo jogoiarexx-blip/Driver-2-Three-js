@@ -56,7 +56,7 @@ class UrbanDistricts {
         return map[id]||map.chicago;
     }
 
-    static addRegionalFacades(builder,buildings,parent) {
+    static addRegionalFacades(builder,buildings,parent,trim=null) {
         if(!buildings.length)return;
         const id=builder.preset.id,profile=this.profile(id);
         // Só nos setores LOD próximos: 2 draw calls em instancing para
@@ -118,7 +118,8 @@ class UrbanDistricts {
                 DriverDistrictVisibility.cull(mesh,buildings,18);
             else mesh.frustumCulled=false;
             mesh.userData.regionalStyle=profile.style;
-            parent.add(mesh);
+            if(trim)trim.push(mesh);
+            else parent.add(mesh);
         }
     }
     static decorate(builder, buildings=builder.districtBuildings,
@@ -160,6 +161,7 @@ class UrbanDistricts {
             obj.updateMatrix();ornaments.setMatrixAt(i,obj.matrix);
             ornaments.setColorAt(i,color);
         });
+        const trim=typeof DriverSectorInstances!=='undefined'?[]:null;
         [roofs,signs,ornaments].forEach(mesh=>{
             mesh.instanceMatrix.needsUpdate=true;
             if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
@@ -168,9 +170,16 @@ class UrbanDistricts {
             if(typeof DriverDistrictVisibility!=='undefined')
                 DriverDistrictVisibility.cull(mesh,buildings,18);
             else mesh.frustumCulled=false;
-            parent.add(mesh);
+            if(trim&&mesh!==signs)trim.push(mesh);
+            else parent.add(mesh);
         });
-        this.addRegionalFacades(builder,buildings,parent);
+        this.addRegionalFacades(builder,buildings,parent,trim);
+        if(trim){
+            const key='district-opaque-trim';
+            if(!builder.districtMaterialCache.has(key))builder.districtMaterialCache.set(key,
+                new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}));
+            DriverSectorInstances.mergeDistrictTrim(parent,trim,builder.districtMaterialCache.get(key));
+        }
         this.addArchitecture(builder,buildings,parent);
     }
 

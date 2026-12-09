@@ -5,6 +5,8 @@
  * Nunca altera o chassi físico, controles, cor ou sirene da viatura.
  */
 class DriverPoliceDoorRig {
+    static repositorySplits = new WeakMap();
+
     static find(root,name) {
         if(root.getObjectByName)return root.getObjectByName(name);
         let found=null;
@@ -13,7 +15,7 @@ class DriverPoliceDoorRig {
         });
         return found;
     }
-    static splitOriginal(root) {
+    static splitOriginal(root, shareGeometry = false) {
         // Somente GLBs de malha unificada; não retalhar a geometria
         // dos veículos CC0 que podem ter muitas malhas separadas.
         const list=[];
@@ -23,6 +25,36 @@ class DriverPoliceDoorRig {
         });
         if(list.length!==1)return null;
         const mesh=list[0],geometry=mesh.geometry,position=geometry.attributes.position;
+        let split=shareGeometry ? this.repositorySplits.get(geometry) : null;
+        if(!split){
+            split=this.splitGeometry(geometry,position);
+            if(!split)return null;
+            if(shareGeometry)this.repositorySplits.set(geometry,split);
+        }
+        mesh.geometry=split.body;
+        // Os repositórios compartilham a geometria. Cada carro ainda possui
+        // suas próprias dobradiças, rotações e material de pintura.
+        if(!shareGeometry){
+            mesh.userData=mesh.userData||{};
+            mesh.userData.driverOwnedGeometry=true;
+        }
+        for(let side=0;side<2;side++){
+            const left=side===0,hinge=new THREE.Group();
+            hinge.name='police_'+(left?'left':'right')+'_door_hinge';
+            hinge.position.set(-.46,0,left?-.31:.31);
+            const part=new THREE.Mesh(split.doors[side],mesh.material);
+            part.name='Police_Door_'+(left?'left':'right')+'_Mesh';
+            part.position.set(.46,0,left?.31:-.31);
+            part.frustumCulled=false;
+            part.castShadow=false;
+            part.userData=part.userData||{};
+            part.userData.cc0SharedAsset=true;
+            if(!shareGeometry)part.userData.driverOwnedGeometry=true;
+            hinge.add(part);mesh.add(hinge);
+        }
+        return mesh;
+    }
+    static splitGeometry(geometry,position) {
         if(position.count<3000)return null;
         const index=geometry.index;
         if(index.count<9000)return null;
@@ -45,36 +77,15 @@ class DriverPoliceDoorRig {
             g.setIndex(indices);
             return g;
         };
-        mesh.geometry=createGeom(body);
-        // Geometria privada da instância; atributos de vértices seguem
-        // compartilhados, mas índices e objeto BufferGeometry são novos.
-        mesh.userData=mesh.userData||{};
-        mesh.userData.driverOwnedGeometry=true;
-        // As novas geometrias compartilham atributos e texturas originais:
-        // só os índices são separados, sem duplicar milhares de vértices.
-        for(let side=0;side<2;side++){
-            const left=side===0,hinge=new THREE.Group();
-            hinge.name='police_'+(left?'left':'right')+'_door_hinge';
-            hinge.position.set(-.46,0,left?-.31:.31);
-            const part=new THREE.Mesh(createGeom(doors[side]),mesh.material);
-            part.name='Police_Door_'+(left?'left':'right')+'_Mesh';
-            part.position.set(.46,0,left?.31:-.31);
-            part.frustumCulled=false;
-            part.castShadow=false;
-            part.userData=part.userData||{};
-            part.userData.cc0SharedAsset=true;
-            part.userData.driverOwnedGeometry=true;
-            hinge.add(part);mesh.add(hinge);
-        }
-        return mesh;
+        return {body:createGeom(body),doors:doors.map(createGeom)};
     }
-    static mount(vehicle,wrapped) {
+    static mount(vehicle,wrapped,shareGeometry = false) {
         if(!vehicle || !(vehicle.isPolice||vehicle._userCustomModel) ||
             !wrapped)return false;
         let left=this.find(wrapped,'police_left_door_hinge');
         let right=this.find(wrapped,'police_right_door_hinge');
         if(!left){
-            if(!this.splitOriginal(wrapped))return false;
+            if(!this.splitOriginal(wrapped,shareGeometry))return false;
             left=this.find(wrapped,'police_left_door_hinge');
             right=this.find(wrapped,'police_right_door_hinge');
         }

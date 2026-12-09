@@ -161,7 +161,7 @@ class DriverChicagoConnectorsR48 {
                 mesh.position.set(x,height/2+.28,z);
                 mesh.name='r48-local-building-'+lots;
                 if(typeof DriverBuildingFacadeR92!=='undefined')
-                    DriverBuildingFacadeR92.dress(mesh,{seed:lots});
+                    DriverBuildingFacadeR92.dress(mesh,{seed:lots,batchCrown:true});
                 group.add(mesh);
                 city.buildingBoxes.push({
                     minX:x-6,maxX:x+6,minZ:z-6,maxZ:z+6,
@@ -170,6 +170,7 @@ class DriverChicagoConnectorsR48 {
                 lots++;
             }
         }
+        if(typeof DriverBuildingFacadeR92!=='undefined')DriverBuildingFacadeR92.batchCrowns(group);
         // Instanced paint: dozens of stripes but just two draw calls.
         const stripes=[];
         for(const street of this.streets()){

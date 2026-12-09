@@ -52,18 +52,27 @@ class FreeVehicleAssets {
         return Promise.resolve(null);
     }
 
+    static loadRepositoryGLB(url,onLoad,onError){
+        if(typeof DriverUploadedVehicles!=='undefined'&&DriverUploadedVehicles.loadRepositoryGLB)
+            return DriverUploadedVehicles.loadRepositoryGLB(url,onLoad,undefined,onError);
+        return new THREE.GLTFLoader().load(url,onLoad,undefined,onError);
+    }
+
     getPoliceTemplate(){
         if(this.policeTemplate)return Promise.resolve(this.policeTemplate);
         if(!this.policePromise){
             this.policePromise=new Promise(resolve=>{
                 if(!THREE.GLTFLoader){resolve(null);return}
                 try{
-                    new THREE.GLTFLoader().load(this.policeModelUrl,
-                        gltf=>resolve(gltf?.scene||null),undefined,
+                    FreeVehicleAssets.loadRepositoryGLB(this.policeModelUrl,
+                        gltf=>resolve(gltf?.scene||null),
                         ()=>resolve(null));
                 }catch(_){resolve(null)}
             }).then(scene=>{
-                if(scene){this.policeTemplate=scene;this.policeStatus='github'}
+                if(scene){
+                    if(typeof GPUResourceUtils!=='undefined')GPUResourceUtils.compactMeshIndices(scene);
+                    this.policeTemplate=scene;this.policeStatus='github';
+                }
                 else{
                     this.policeStatus='missing';
                     this.policePromise=null;
@@ -173,14 +182,14 @@ class FreeVehicleAssets {
                 if(THREE.GLTFLoader){
                     model=await new Promise(resolve=>{
                         try{
-                            const loader=new THREE.GLTFLoader();
-                            loader.load(this.userModelUrl,
+                            FreeVehicleAssets.loadRepositoryGLB(this.userModelUrl,
                                 gltf=>resolve(gltf?.scene||null),
-                                undefined,()=>resolve(null));
+                                ()=>resolve(null));
                         }catch(_){resolve(null)}
                     });
                 }
                 if(model){
+                    if(typeof GPUResourceUtils!=='undefined')GPUResourceUtils.compactMeshIndices(model);
                     this.userTemplate=model;
                     this.userModelSource='github';
                     this.userModelError='';
@@ -256,7 +265,8 @@ class FreeVehicleAssets {
         if(applied===false)return false;
         vehicle._userCustomModel=true;
         if(typeof DriverPoliceDoorRig!=='undefined')
-            DriverPoliceDoorRig.mount(vehicle,wrapped);
+            DriverPoliceDoorRig.mount(vehicle,wrapped,
+                template===this.userTemplate && this.userModelSource==='github');
         if(typeof DriverVehicleWheelRig!=='undefined')
             vehicle.wheelRig=DriverVehicleWheelRig.mount(vehicle,wrapped);
         this.importedCount++;

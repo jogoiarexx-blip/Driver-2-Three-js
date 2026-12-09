@@ -225,12 +225,14 @@ class DriverPlaceInteriorsR94 {
         const style=finishes.style(interior.kind);
         const abs=[...this.shell(L),...L.parts,...finishes.details(interior.kind)]
             .map(([x,y,z,...dimensions])=>[sx+x,y,sz+z,...dimensions]);
-        const meshes=typeof DriverSpecialStructures!=='undefined'?
-            DriverSpecialStructures.pack(group,abs,'r94-room-'+interior.id):[];
-        finishes.addFloor(group,L,style,sx,sz);
-        for(const mesh of meshes){
-            if(mesh.material.isMeshLambertMaterial)mesh.material.color.setHex(0xd0d0d0);
+        if(!this.roomMaterials){
+            this.roomMaterials=[new THREE.MeshLambertMaterial({color:0xd0d0d0}),
+                new THREE.MeshBasicMaterial({color:0xffffff})];
+            for(const material of this.roomMaterials)material.userData.driverSharedMaterial=true;
         }
+        const meshes=typeof DriverSpecialStructures!=='undefined'?
+            DriverSpecialStructures.pack(group,abs,'r94-room-'+interior.id,this.roomMaterials):[];
+        finishes.addFloor(group,L,style,sx,sz);
         finishes.addSigns(group,interior.name||L.counter.label,interior.kind,style,sx,sz);
         finishes.addWheels(group,interior.kind,sx,sz);
         const light=new THREE.PointLight(style.light,.52,25);
@@ -258,11 +260,15 @@ class DriverPlaceInteriorsR94 {
     }
     static disposeGroup(group){
         group.parent?.remove(group);
+        if(typeof GPUResourceUtils!=='undefined'){
+            GPUResourceUtils.disposeSubtree(group);
+            return;
+        }
         const geometries=new Set(),materials=new Set(),textures=new Set();
         group.traverse(object=>{
             if(object.geometry)geometries.add(object.geometry);
             for(const material of [object.material].flat()){
-                if(!material)continue;
+                if(!material||material.userData?.driverSharedMaterial)continue;
                 materials.add(material);
                 if(material.map)textures.add(material.map);
             }

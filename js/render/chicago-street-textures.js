@@ -143,6 +143,7 @@ class DriverChicagoStreetTextures {
             });
         }
         let shops=0,batches=0;
+        if(typeof DriverCityAtlas!=='undefined')return DriverCityAtlas.shops(city,groups,parent);
         const geometry=new THREE.PlaneGeometry(1,1);
         const dummy=new THREE.Object3D();
         groups.forEach((items,index)=>{

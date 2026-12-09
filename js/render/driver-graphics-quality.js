@@ -155,11 +155,18 @@ class DriverGraphicsQuality {
     static applyAnisotropy(game){
         const p=game?._graphicsQuality;
         if(!p||!game.renderer?.capabilities||!game.city?.ready)return 0;
-        const key=(game.city.cityGroup?.uuid||'')+'|'+p.id+'|'+(game.city.ready?1:0);
-        if(game._anisoKey===key)return 0;
-        game._anisoKey=key;
+        if(typeof DriverCityTextures!=='undefined')DriverCityTextures.update(game);
         const max=game.renderer.capabilities.getMaxAnisotropy?.()||1;
         const level=Math.max(1,Math.min(max,p.aniso||1));
+        const state=game._dynRes;
+        const pressured=p.dynamic&&state?.lastFps!=null&&
+            state.scale<=p.minPixelRatio+.01&&state.lastFps<24;
+        const surfaces=pressured?1:level;
+        const key=[game.city.buildSequence,p.id,level,surfaces,
+            game.city.driverSurfaceState?.revision||0,
+            game.city.districtFacadeAtlas?1:0,game.city.districtShopAtlas?1:0].join('|');
+        if(game._anisoKey===key)return 0;
+        game._anisoKey=key;
         let n=0;const seen=new Set();
         game.scene.traverse(o=>{
             const mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
@@ -167,7 +174,8 @@ class DriverGraphicsQuality {
                 const t=m?.[k];
                 if(!t||!t.isTexture||seen.has(t))continue;
                 seen.add(t);
-                if(t.anisotropy!==level){t.anisotropy=level;t.needsUpdate=true;n++;}
+                const desired=t.userData?.driverAdaptiveAnisotropy?surfaces:level;
+                if(t.anisotropy!==desired){t.anisotropy=desired;t.needsUpdate=true;n++;}
             }
         });
         return n;
