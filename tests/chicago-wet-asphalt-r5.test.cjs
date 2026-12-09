@@ -132,8 +132,9 @@ test('moving player triggers rebuild but standing still does not',()=>{
  tick(game,1);
  assert.equal(state.rebuilds,count+1);
  assert(state.puddles<=R5.MAX_PATCHES);
+ assert.equal(state.mesh.count,state.puddles);
 });
-test('patch placement deterministic, MAX bound and unused slots hidden',()=>{
+test('patch placement is deterministic and only populated instances are submitted',()=>{
  const makeState=()=>{
   const {game,city,asphalt}=make();
   R5.install(city,asphalt);
@@ -146,8 +147,8 @@ test('patch placement deterministic, MAX bound and unused slots hidden',()=>{
  const first=a.mesh.matrices.map(m=>m.p.join('|'));
  const second=b.mesh.matrices.map(m=>m.p.join('|'));
  assert.deepEqual(first,second);
- for(let i=a.puddles;i<48;i++)
-  assert.equal(a.mesh.matrices[i].p[1],-1000);
+ assert.equal(a.mesh.count,a.puddles);
+ assert.equal(b.mesh.count,b.puddles);
 });
 test('night reflects warmer than daytime, no local lights created',()=>{
  const {game,city,asphalt}=make();

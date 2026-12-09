@@ -108,23 +108,34 @@ class DriverChicagoNightLights {
         pools.visible=false;
         pools.name='chicago-r3-streetlight-pools';
         pools.userData.visualOnly=true;
-        city.cityGroup.add(pools);
+        let poolGroup=pools,poolSlots=null;
+        if(typeof DriverSectorInstances!=='undefined'){
+            poolGroup=new THREE.Group();
+            poolGroup.name=pools.name;
+            poolGroup.material=poolMaterial;
+            poolGroup.visible=false;
+            pools.visible=true;
+            poolSlots=DriverSectorInstances.add(poolGroup,pools,280,spots).slots;
+        }
+        city.cityGroup.add(poolGroup);
 
         state.streetHalos=halo;
-        state.streetPools=pools;
+        state.streetPools=poolGroup;
         state.streetBulb=city.streetLampBulb||null;
         // Evita halo solto depois de o jogador destruir um poste.
         if(Array.isArray(city.destructibleProps))for(const prop of city.destructibleProps){
             if(prop.type!=='pole')continue;
             prop.nightHalo=halo;
-            prop.nightPool=pools;
+            const i=prop.nightIndex??prop.instanceIndex;
+            prop.nightPool=poolSlots?.[i]?.mesh||pools;
+            prop.nightPoolIndex=poolSlots?.[i]?.index??i;
         }
         this.update(city,state.level,true);
         return state;
     }
     static hidePole(prop){
         if(!prop||!Number.isInteger(prop.instanceIndex))return;
-        const i=prop.instanceIndex;
+        const i=prop.nightIndex??prop.instanceIndex;
         if(prop.nightHalo){
             const attr=prop.nightHalo.geometry.attributes.position;
             if(i<attr.count){
@@ -137,7 +148,7 @@ class DriverChicagoNightLights {
             dummy.position.set(0,-1000,0);
             dummy.scale.set(0,0,0);
             dummy.updateMatrix();
-            prop.nightPool.setMatrixAt(i,dummy.matrix);
+            prop.nightPool.setMatrixAt(prop.nightPoolIndex??i,dummy.matrix);
             prop.nightPool.instanceMatrix.needsUpdate=true;
         }
     }
@@ -198,9 +209,17 @@ class DriverChicagoNightLights {
             mesh.castShadow=false;mesh.receiveShadow=false;
             mesh.name='chicago-r3-night-windows-'+i;
             mesh.userData.visualOnly=true;
-            parent.add(mesh);
-            state.windowMeshes.push(mesh);
-            count+=items.length;batches++;
+            if(typeof DriverSectorInstances!=='undefined'){
+                // The parent already is a single near-LOD district.
+                const sectors=DriverSectorInstances.add(parent,mesh,Infinity).meshes;
+                state.windowMeshes.push(...sectors);
+                batches+=sectors.length;
+            }else{
+                parent.add(mesh);
+                state.windowMeshes.push(mesh);
+                batches++;
+            }
+            count+=items.length;
         });
         if(!batches)geometry.dispose();
         state.windows+=count;

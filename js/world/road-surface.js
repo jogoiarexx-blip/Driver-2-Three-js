@@ -73,6 +73,7 @@ class DriverRoadSurface {
             map:texture,side:THREE.DoubleSide,
             polygonOffset:true,polygonOffsetFactor:-1
         });
+        if(typeof DriverCityTextures!=='undefined')DriverCityTextures.watch(city,material,'asphalt-'+city.preset.id);
         const mesh=new THREE.InstancedMesh(geometry,material,tiles.length);
         const dummy=new THREE.Object3D();
         tiles.forEach((p,i)=>{
@@ -83,12 +84,13 @@ class DriverRoadSurface {
             mesh.setMatrixAt(i,dummy.matrix);
         });
         mesh.instanceMatrix.needsUpdate=true;
-        mesh.frustumCulled=false; // one giant merged city-wide batch
+        mesh.frustumCulled=false;
         mesh.castShadow=false;
         // Iluminação direcional próxima do jogador usa esta pista como receptor.
         mesh.receiveShadow=true;
         mesh.name='driver2-road-asphalt-'+city.preset.id;
-        city.cityGroup.add(mesh);
+        if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,mesh,280);
+        else city.cityGroup.add(mesh);
         if(city.preset.id==='chicago' &&
             typeof DriverChicagoWetAsphalt!=='undefined')
             DriverChicagoWetAsphalt.install(city,mesh);
@@ -149,6 +151,30 @@ class DriverRoadSurface {
                 }
             }
         }
+        if(city.roadSurfaceStats)Object.assign(city.roadSurfaceStats,
+            {yellowMarks:yellow.length,whiteMarks:white.length});
+        if(typeof DriverSectorInstances!=='undefined'){
+            const geometry=new THREE.PlaneGeometry(1,1);
+            geometry.rotateX(-Math.PI/2);
+            const material=new THREE.MeshBasicMaterial({color:0xffffff,depthWrite:false,
+                polygonOffset:true,polygonOffsetFactor:-2});
+            const paint=new THREE.InstancedMesh(geometry,material,yellow.length+white.length);
+            paint.name='driver2-road-paint';
+            const dummy=new THREE.Object3D();
+            let index=0;
+            for(const [items,shade] of [[yellow,scheme.yellow],[white,scheme.white]]){
+                const color=new THREE.Color(shade);
+                for(const p of items){
+                    dummy.position.set(p.x,p.y,p.z);
+                    dummy.rotation.set(0,p.angle,0);
+                    dummy.scale.set(p.w,1,p.d);
+                    dummy.updateMatrix();
+                    paint.setMatrixAt(index,dummy.matrix);
+                    paint.setColorAt(index++,color);
+                }
+            }
+            return DriverSectorInstances.add(city.cityGroup,paint,280).meshes;
+        }
         const batches=[];
         const materialColor=[
             new THREE.MeshBasicMaterial({color:scheme.yellow,
@@ -178,8 +204,6 @@ class DriverRoadSurface {
             city.cityGroup.add(mesh);
             batches.push(mesh);
         }
-        if(city.roadSurfaceStats)Object.assign(city.roadSurfaceStats,
-            {yellowMarks:yellow.length,whiteMarks:white.length});
         return batches;
     }
 
@@ -206,6 +230,7 @@ class DriverRoadSurface {
             color:chicagoCurb?0xffffff:shade.curb,
             ...(chicagoCurb?{map:chicagoCurb}:{})
         });
+        if(chicagoCurb&&typeof DriverCityTextures!=='undefined')DriverCityTextures.watch(city,material,'curb-chicago');
         const mesh=new THREE.InstancedMesh(geometry,material,pieces.length);
         const dummy=new THREE.Object3D();
         pieces.forEach((piece,i)=>{
@@ -219,7 +244,8 @@ class DriverRoadSurface {
         mesh.frustumCulled=false;
         mesh.castShadow=false;
         mesh.name='driver2-stone-curbs-'+city.preset.id;
-        city.cityGroup.add(mesh);
+        if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,mesh,240);
+        else city.cityGroup.add(mesh);
         return mesh;
     }
 }

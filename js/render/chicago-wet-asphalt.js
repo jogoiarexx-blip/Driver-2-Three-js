@@ -127,14 +127,8 @@ class DriverChicagoWetAsphalt {
             count++;
             if(count===this.MAX_PATCHES)break search;
         }
-        // InstancedMesh.count é fixo: ocultar slots vazios fora da câmera.
-        for(let i=count;i<this.MAX_PATCHES;i++){
-            dummy.position.set(0,-1000,0);
-            dummy.rotation.set(0,0,0);
-            dummy.scale.set(0,0,0);
-            dummy.updateMatrix();
-            state.mesh.setMatrixAt(i,dummy.matrix);
-        }
+        // The matrix buffer keeps its capacity, but only populated slots draw.
+        state.mesh.count=count;
         state.mesh.instanceMatrix.needsUpdate=true;
         state.puddles=count;
         state.rebuilds++;

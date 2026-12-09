@@ -13,7 +13,7 @@ class DriverSpecialStructures {
             rio:{steel:0x56737c,trim:0xe4e9e8,glass:0x7eb7cc,light:0xffdfa2,roof:0x667d83,accent:0x159b82}
         })[city]||{steel:0x475569,trim:0xe2e8f0,glass:0x6d93ad,light:0xffe6a3,roof:0x334155,accent:0x10b981};
     }
-    static pack(parent,parts,name) {
+    static pack(parent,parts,name,materials=null) {
         if(!parent||!parts.length)return [];
         const batches=[[],[]];
         for(const part of parts) {
@@ -48,9 +48,9 @@ class DriverSpecialStructures {
         for(let channel=0;channel<2;channel++){
             const entries=batches[channel];
             if(!entries.length)continue;
-            const material=channel?
+            const material=materials?.[channel]||(channel?
                 new THREE.MeshBasicMaterial({color:0xffffff}):
-                new THREE.MeshLambertMaterial({color:0xffffff});
+                new THREE.MeshLambertMaterial({color:0xffffff}));
             const mesh=new THREE.InstancedMesh(geometry,material,entries.length);
             const d=new THREE.Object3D(),colors=new Map();
             entries.forEach((part,i)=>{
@@ -69,7 +69,10 @@ class DriverSpecialStructures {
             mesh.frustumCulled=useBounds;
             mesh.castShadow=false;mesh.receiveShadow=false;
             mesh.userData.specialStructure=true;
-            parent.add(mesh);meshes.push(mesh);
+            if(useBounds&&entries.length>=160&&typeof DriverSectorInstances!=='undefined'&&
+                Math.max(maxs[0]-mins[0],maxs[2]-mins[2])>280)
+                meshes.push(...DriverSectorInstances.add(parent,mesh,280).meshes);
+            else{parent.add(mesh);meshes.push(mesh);}
         }
         return meshes;
     }

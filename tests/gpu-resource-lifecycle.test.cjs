@@ -35,6 +35,16 @@ test('material da pintura individual é liberado, atlas GLB não',()=>{
   assert.equal(paint.count,1);assert.equal(atlas.count,0);assert.equal(g.count,0);
 });
 
+test('veículos compartilham geometria das luzes e liberam seus próprios materiais',()=>{
+  const geometry=disposable(),first=disposable(),second=disposable();
+  const a=mesh(geometry,first,{driverSharedGeometry:true});
+  const b=mesh(geometry,second,{driverSharedGeometry:true});
+  GPU.disposeSubtree(a);
+  assert.equal(first.count,1);
+  assert.equal(second.count,0);
+  assert.equal(b.geometry.count,0);
+});
+
 test('geometrias separadas para portas são liberadas com o carro',()=>{
   const g=disposable(),m=disposable();
   GPU.disposeSubtree(mesh(g,m,{cc0SharedAsset:true,driverOwnedGeometry:true}));
@@ -48,6 +58,16 @@ test('objetos privados compartilham materiais sem descarte duplicado',()=>{
   const g=disposable(),m={...disposable(),map:{...disposable(),isTexture:true}};
   GPU.disposeSubtree({children:[mesh(g,m),mesh(g,m)]});
   assert.equal(g.count,1);assert.equal(m.count,1);assert.equal(m.map.count,1);
+});
+
+test('lotes descartam dados de instância e preservam materiais compartilhados',()=>{
+  const geometry=disposable();
+  const material={...disposable(),userData:{driverSharedMaterial:true}};
+  const batch={...mesh(geometry,material),...disposable(),isInstancedMesh:true};
+  GPU.disposeSubtree(batch);
+  assert.equal(batch.count,1);
+  assert.equal(geometry.count,1);
+  assert.equal(material.count,0);
 });
 
 test('entrada vazia é segura',()=>{

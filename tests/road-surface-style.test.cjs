@@ -119,7 +119,7 @@ test('city builder loads road surface and curb without modifying traffic or gara
   assert.match(city,/DriverRoadSurface\.buildAsphalt\(this\)/);
   assert.match(city,/DriverRoadSurface\.buildMarkings\(this\)/);
   assert.match(city,/DriverRoadSurface\.buildCurbs\(this,sidewalkPositions\)/);
-  assert(html.includes('src="./js/world/road-surface.js"'));
+  assert.match(html,/src="\.\/js\/world\/road-surface\.js(?:\?v=[^"]+)?"/);
   assert(html.indexOf('road-surface.js')<html.indexOf('city-builder.js'));
   assert.match(read('js/world/road-geometry.js'),/static ROAD_HALF=12/);
   assert.match(city,/this\.sidewalkGrid\.add\(blockX\+':'\+blockZ\)/);
