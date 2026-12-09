@@ -82,7 +82,7 @@ class DriverBuildingFacadeR92 {
         return set;
     }
     /** Cornija + equipamentos de telhado (compartilha geometria/material). */
-    static crown(mesh,w,h,d,seed){
+    static crown(mesh,w,h,d,seed,batch=false){
         const g=this.cache.geo;
         const box=(k,a,b,c)=>{
             if(!g.has(k))g.set(k,new THREE.BoxGeometry(a,b,c));return g.get(k)};
@@ -108,7 +108,33 @@ class DriverBuildingFacadeR92 {
             }
         }
         mesh.add(parts);
-        this.mergeByMaterial(parts);   // R97: ~5 draw calls → 2 por prédio
+        if(batch&&typeof DriverSectorInstances!=='undefined')parts.userData.staticCrown=true;
+        else this.mergeByMaterial(parts);
+    }
+    /** Only called by builders whose roofs are permanently attached to this group. */
+    static batchCrowns(root){
+        if(typeof DriverSectorInstances==='undefined')return;
+        const crowns=[];
+        root.traverse(node=>{if(node.userData.staticCrown&&node.children.length)crowns.push(node);});
+        if(!crowns.length)return;
+        root.updateMatrixWorld(true);
+        const inverse=new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+            new THREE.MeshLambertMaterial({color:0xffffff}),
+            crowns.reduce((count,crown)=>count+crown.children.length,0));
+        batch.name='r92-sector-crowns';
+        const local=new THREE.Matrix4(),size=new THREE.Vector3();
+        let index=0;
+        for(const crown of crowns){
+            for(const part of crown.children){
+                const {width,height,depth}=part.geometry.parameters;
+                local.multiplyMatrices(inverse,part.matrixWorld).scale(size.set(width,height,depth));
+                batch.setMatrixAt(index,local);
+                batch.setColorAt(index++,part.material.color);
+            }
+            crown.clear();
+        }
+        DriverSectorInstances.add(root,batch,160);
     }
     /** Funde as Mesh filhas de `root` por material (transformações assadas). */
     static mergeByMaterial(root){
@@ -175,7 +201,7 @@ class DriverBuildingFacadeR92 {
             g.userData.r97Grouped=true;
             mesh.material=[set.side,set.roof];
         }else mesh.material=[set.side,set.side,set.roof,set.roof,set.side,set.side];
-        if(opts.crown!==false)this.crown(mesh,w,h,d,opts.seed||0);
+        if(opts.crown!==false)this.crown(mesh,w,h,d,opts.seed||0,opts.batchCrown);
         mesh.userData.facadeR92=style;
         return true;
     }

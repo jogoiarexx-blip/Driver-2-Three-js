@@ -359,7 +359,7 @@ class DriverChicagoCityPlan {
         return pieces.length;
     }
 
-    static detailDistrict(city,buildings,parent){
+    static detailDistrict(city,buildings,parent,sharedParts=null){
         // Chicago PS1: janelas, cornijas e portas seguem CADA lote.
         // Não usar fachadas fixas de 38 m em prédios subdivididos de 11 m:
         // isso criava vitrines suspensas no ar e pedaços sobre a calçada.
@@ -488,7 +488,8 @@ class DriverChicagoCityPlan {
                         .27,h-.9,.16,stone);
             }
         }
-        if(typeof DriverSpecialStructures!=='undefined')
+        if(sharedParts)sharedParts.push(...parts);
+        else if(typeof DriverSpecialStructures!=='undefined')
             DriverSpecialStructures.pack(parent,parts,
                 'chicago-r21-ps1-lot-facades');
         stats.rooflines=this.addRooflines(city,buildings,parent);

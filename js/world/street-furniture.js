@@ -22,7 +22,7 @@ class DriverStreetFurniture {
         prop.hidden=true;
         return true;
     }
-    static build(city) {
+    static build(city, collectCrosswalks=false) {
         const positions = [];
         const crosswalks = [];
         // R3: postes e faixas não ficam suspensos nos braços do Rio Chicago.
@@ -65,27 +65,7 @@ class DriverStreetFurniture {
                 if(dry(x+16,rightZ))positions.push([x+16,rightZ]);
             }
         }
-        const stripe = new THREE.InstancedMesh(
-            new THREE.PlaneGeometry(.95,2.65),
-            new THREE.MeshBasicMaterial({
-                color:0xb4b3aa, side: THREE.FrontSide,
-                depthWrite: false, polygonOffset:true, polygonOffsetFactor:-2
-            }),crosswalks.length
-        );
         const obj = new THREE.Object3D();
-        // Plano em XZ; rotacionar ao redor de Y para cruzamentos leste/oeste.
-        if(stripe.geometry && typeof stripe.geometry.rotateX==='function')
-            stripe.geometry.rotateX(-Math.PI/2);
-        crosswalks.forEach((p,i)=>{
-            obj.position.set(p.x,.081,p.z);
-            obj.rotation.set(0,p.alongX?0:Math.PI/2,0);
-            obj.scale.set(1,1,1);
-            obj.updateMatrix();
-            stripe.setMatrixAt(i,obj.matrix);
-        });
-        stripe.instanceMatrix.needsUpdate=true;
-        stripe.frustumCulled=false;
-        stripe.name='road-crosswalk-zebra';
 
         const pole = new THREE.InstancedMesh(
             new THREE.CylinderGeometry(0.12,0.15,5.8,6),
@@ -107,7 +87,7 @@ class DriverStreetFurniture {
             new THREE.BoxGeometry(1.15,.13,.17),
             new THREE.MeshLambertMaterial({color:0x78838a}),positions.length
         );
-        for(const mesh of [stripe,pole,bulb,base,arm]){
+        for(const mesh of [pole,bulb,base,arm]){
             mesh.frustumCulled=false;
             mesh.castShadow=false;
         }
@@ -185,8 +165,35 @@ class DriverStreetFurniture {
             }
         }
 
-        // Sem sombras/luzes físicas adicionais para preservar desempenho móvel.
+        if(!hardwareSlots)for(const mesh of [pole,bulb,base,arm])city.cityGroup.add(mesh);
+        if(!collectCrosswalks)this.drawCrosswalks(city,crosswalks,obj);
+        return crosswalks;
+    }
+
+    static drawCrosswalks(city,crosswalks,obj){
+        const stripe = new THREE.InstancedMesh(
+            new THREE.PlaneGeometry(.95,2.65),
+            new THREE.MeshBasicMaterial({
+                color:0xb4b3aa, side: THREE.FrontSide,
+                depthWrite: false, polygonOffset:true, polygonOffsetFactor:-2
+            }),crosswalks.length
+        );
+        // Plano em XZ; rotacionar ao redor de Y para cruzamentos leste/oeste.
+        if(stripe.geometry && typeof stripe.geometry.rotateX==='function')
+            stripe.geometry.rotateX(-Math.PI/2);
+        crosswalks.forEach((p,i)=>{
+            obj.position.set(p.x,.081,p.z);
+            obj.rotation.set(0,p.alongX?0:Math.PI/2,0);
+            obj.scale.set(1,1,1);
+            obj.updateMatrix();
+            stripe.setMatrixAt(i,obj.matrix);
+        });
+        stripe.instanceMatrix.needsUpdate=true;
+        stripe.frustumCulled=false;
+        stripe.name='road-crosswalk-zebra';
+
+        stripe.castShadow=false;
         if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,stripe,200);
-        else for(const mesh of [stripe,pole,bulb,arm,base])city.cityGroup.add(mesh);
+        else city.cityGroup.add(stripe);
     }
 }

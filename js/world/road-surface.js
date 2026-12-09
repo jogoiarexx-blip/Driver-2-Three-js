@@ -100,7 +100,7 @@ class DriverRoadSurface {
         return mesh;
     }
 
-    static buildMarkings(city){
+    static buildMarkings(city,crosswalks=[]){
         const scheme=this.palette(city.preset.id);
         const yellow=[],white=[];
         const add=(target,x,z,w,d,angle=0,y=.067)=>
@@ -154,15 +154,18 @@ class DriverRoadSurface {
         if(city.roadSurfaceStats)Object.assign(city.roadSurfaceStats,
             {yellowMarks:yellow.length,whiteMarks:white.length});
         if(typeof DriverSectorInstances!=='undefined'){
+            const zebras=crosswalks.map(({x,z,alongX})=>({x,z,y:.081,w:.95,d:2.65,
+                angle:alongX?0:Math.PI/2}));
             const geometry=new THREE.PlaneGeometry(1,1);
             geometry.rotateX(-Math.PI/2);
             const material=new THREE.MeshBasicMaterial({color:0xffffff,depthWrite:false,
                 polygonOffset:true,polygonOffsetFactor:-2});
-            const paint=new THREE.InstancedMesh(geometry,material,yellow.length+white.length);
+            const paint=new THREE.InstancedMesh(geometry,material,yellow.length+white.length+zebras.length);
             paint.name='driver2-road-paint';
+            paint.userData.crosswalkStripes=zebras.length;
             const dummy=new THREE.Object3D();
             let index=0;
-            for(const [items,shade] of [[yellow,scheme.yellow],[white,scheme.white]]){
+            for(const [items,shade] of [[yellow,scheme.yellow],[white,scheme.white],[zebras,0xb4b3aa]]){
                 const color=new THREE.Color(shade);
                 for(const p of items){
                     dummy.position.set(p.x,p.y,p.z);

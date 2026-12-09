@@ -38,3 +38,17 @@ Chromium com SwiftShader, preset Médio, quatro câmeras estáticas em cada cida
 Chicago passou de 1.727 para 1.876 chamadas de desenho nas quatro câmeras. A variação nas demais cidades somou −4 chamadas. O culling por setor troca chamadas adicionais em certos enquadramentos por menos geometria enviada. FPS em hardware físico e tempo total de abertura ainda precisam de medição.
 
 `tests/city-sector-browser.cjs` registra os pedidos de assets e as métricas. Com `DRIVER_CITY_BASELINE=1`, o mesmo roteiro roda contra a revisão de controle. `tests/places-r94-browser.cjs` valida acesso, renderização e saída dos interiores. `tools/build-city-surfaces.cjs` regenera as superfícies com Node 24, `basisu@1.16.3`, `@napi-rs/canvas@0.1.80`, `esbuild@0.25.12` e `three@0.128.0`.
+
+## Segundo checkpoint de Chicago
+
+Os elementos de telhado dos conectores e das zonas industriais agora são instanciados em setores de 160 m dentro do grupo de origem. As faixas de pedestres usam o mesmo lote da pintura viária. As frentes dos lotes de Chicago compartilham instâncias de fachada dentro de cada distrito, com materiais separados para estrutura e iluminação.
+
+O teste repetiu as mesmas quatro câmeras em Chicago, com SwiftShader, preset Médio e o cenário isolado. O controle é o commit `6af4599`.
+
+| Métrica | `6af4599` | Segundo checkpoint | Variação |
+|---|---:|---:|---:|
+| Chamadas de desenho | 1.876 | 1.713 | −8,7% |
+| Triângulos enviados | 763.932 | 765.704 | +0,2% |
+| Chamadas a `useProgram` | 585 | 581 | −0,7% |
+
+O número de chamadas em Chicago também ficou abaixo das 1.727 do controle anterior à otimização urbana. O pequeno aumento de triângulos em relação à primeira rodada decorre da união de peças próximas dentro de cada setor. O maior lote com múltiplas instâncias manteve a extensão de 304 m nas câmeras medidas. O teste confere a quantidade de peças de telhado e a presença das faixas compartilhadas. O efeito em FPS depende do hardware.

@@ -75,7 +75,7 @@ test('no random layout changes between renders and never rewrites story location
 test('full Chicago parcel facades are built only in LOD chunks, not in every frame',()=>{
  const builder=fs.readFileSync('js/world/city-builder.js','utf8');
  const code=fs.readFileSync('js/world/chicago-city-plan.js','utf8');
- assert.match(builder,/DriverChicagoCityPlan\.detailDistrict\(this,chunk\.buildings,group\)/);
+ assert.match(builder,/DriverChicagoCityPlan\.detailDistrict\(this,chunk\.buildings,group,facadeParts\)/);
  assert.match(builder,/const legacyBuildings=chunk\.buildings\.filter\(b=>!b\.planned\)/);
  assert.match(code,/chicago-r21-ps1-lot-facades/);
 });

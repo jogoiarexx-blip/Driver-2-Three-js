@@ -112,7 +112,7 @@ class DriverChicagoBlockGeneratorR78 {
         }
         return registered;
     }
-    static decorateChunk(city,buildings,parent){
+    static decorateChunk(city,buildings,parent,sharedParts=null){
         if(city?.preset?.id!=='chicago'||!parent||
            typeof DriverSpecialStructures==='undefined')return null;
         const parts=[],count={facades:0,shellPlanned:0,full:0,signs:0};
@@ -159,7 +159,8 @@ class DriverChicagoBlockGeneratorR78 {
             if(b.interiorTier==='full')count.full++;
         }
         if(!parts.length)return count;
-        DriverSpecialStructures.pack(parent,parts,'chicago-r78-sequential-frontages');
+        if(sharedParts)sharedParts.push(...parts);
+        else DriverSpecialStructures.pack(parent,parts,'chicago-r78-sequential-frontages');
         return count;
     }
 }

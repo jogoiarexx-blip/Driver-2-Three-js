@@ -271,8 +271,14 @@
                 // Textura-base não contém linhas: pintura é independente.
                 if(typeof DriverRoadSurface!=='undefined')
                     DriverRoadSurface.buildAsphalt(this);
-                this.buildRoadMarkings();
-                DriverStreetFurniture.build(this);
+                if(this.preset.id==='chicago'&&typeof DriverSectorInstances!=='undefined'&&
+                    typeof DriverRoadSurface!=='undefined'){
+                    const crosswalks=DriverStreetFurniture.build(this,true);
+                    DriverRoadSurface.buildMarkings(this,crosswalks);
+                }else{
+                    this.buildRoadMarkings();
+                    DriverStreetFurniture.build(this);
+                }
                 // R3: um halo compartilhado e um lote de luz no chão; sem PointLight por poste.
                 if(this.preset.id==='chicago'&&typeof DriverChicagoNightLights!=='undefined')
                     DriverChicagoNightLights.installStreets(this);
@@ -850,14 +856,17 @@
 
             addDistrictFacadeDetails(chunk,group){
                 const legacyBuildings=chunk.buildings.filter(b=>!b.planned);
+                const facadeParts=this.preset.id==='chicago'&&typeof DriverSpecialStructures!=='undefined'?[]:null;
                 UrbanDistricts.decorate(this,legacyBuildings,group);
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoCityPlan!=='undefined')
-                    DriverChicagoCityPlan.detailDistrict(this,chunk.buildings,group);
+                    DriverChicagoCityPlan.detailDistrict(this,chunk.buildings,group,facadeParts);
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoBlockGeneratorR78!=='undefined')
                     DriverChicagoBlockGeneratorR78.decorateChunk(
-                        this,chunk.buildings,group);
+                        this,chunk.buildings,group,facadeParts);
+                if(facadeParts?.length)
+                    DriverSpecialStructures.pack(group,facadeParts,'chicago-district-facade-details');
                 if(this.preset.id==='chicago' &&
                     typeof DriverChicagoStreetTextures!=='undefined')
                     DriverChicagoStreetTextures.decorateShops(

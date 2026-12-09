@@ -76,6 +76,21 @@ const base=process.env.DRIVER_QA_URL||'http://127.0.0.1:4173/';
     }
     grab();
     if(id==='chicago'&&typeof DriverSectorInstances!=='undefined'){
+      if(typeof DriverBuildingFacadeR92.batchCrowns==='function'){
+       let plannedRoofParts=0,batchedRoofParts=0,hasSharedRoadPaint=false;
+       city.cityGroup.traverse(node=>{
+        if(node.userData.staticCrown){
+         const {width,height,depth}=node.parent.geometry.parameters;
+         plannedRoofParts+=1+(width>5&&depth>5?(height>16?2:1):0);
+         if(node.children.length)throw Error('roof details still drawn individually');
+        }
+        if(node.name==='r92-sector-crowns')batchedRoofParts+=node.count;
+        if(node.name==='road-crosswalk-zebra')throw Error('duplicate standalone crosswalk');
+        if(node.name==='driver2-road-paint'&&node.userData.crosswalkStripes>0)hasSharedRoadPaint=true;
+       });
+       if(!plannedRoofParts||plannedRoofParts!==batchedRoofParts)throw Error('roof detail lost during batching');
+       if(!hasSharedRoadPaint)throw Error('crosswalks missing from road paint sectors');
+      }
       const prop=city.destructibleProps.find(p=>p.type==='pole');
       const position=new THREE.Matrix4();
       prop.poleMesh.getMatrixAt(prop.instanceIndex,position);
