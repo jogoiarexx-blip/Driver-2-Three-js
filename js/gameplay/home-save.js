@@ -66,8 +66,10 @@ class DriverHomeSave {
             interior:game.interiorPlace?.id || null,
             // R83/R84: persist lightweight door states, preserving v2 saves.
             interiorDoors:Object.fromEntries((game.city?.interiors||[])
-                .filter(p=>p.r83Blueprint||p.r84Blueprint).map(p=>[
-                    p.id,(p.r83Blueprint||p.r84Blueprint).doors.map(d=>d.open)])),
+                .filter(p=>p.deferredInterior ? p.indoorDoors :
+                    p.r83Blueprint||p.r84Blueprint).map(p=>[
+                    p.id,p.deferredInterior&&!p.activePlan ? p.indoorDoors.slice() :
+                        (p.r83Blueprint||p.r84Blueprint).doors.map(d=>d.open)])),
             tanner:{x:t.x,y:t.y,z:t.z,heading:game.tanner.heading},
             vehicles:game.vehicles.map(v=>DriverHomeSave.position(v,game.city)),
             playerIndex:Math.max(0,game.vehicles.indexOf(game.playerCar)),
@@ -128,6 +130,10 @@ class DriverHomeSave {
             return true;
         }catch(e){return false;}
     }
+    static savedProperty(data) {
+        return !!data?.interior&&typeof DriverOpenWorld!=='undefined'&&
+            DriverOpenWorld.PROPERTIES.some(p=>p.save&&p.city===data.city&&p.id===data.interior);
+    }
     valid(data) {
         return !!data && data.version===DriverHomeSave.VERSION &&
             DriverHomeSave.CITIES.includes(data.city) &&
@@ -140,7 +146,8 @@ class DriverHomeSave {
                 'r78-loop-shop','r78-goose-warehouse',
                 'r81-goose-yard-office',
                 'r83-loop-mezzanine','r83-ukrainian-house',
-                'r84-greektown-loft','r84-prairie-office'].includes(data.interior));
+                'r84-greektown-loft','r84-prairie-office'].includes(data.interior)||
+                DriverHomeSave.savedProperty(data));
     }
     // A chave localStorage é a mesma de 2026: converter V1 preservando
     // integralmente os dados e sem sobrescrever saves futuros/corrompidos.
@@ -211,7 +218,7 @@ class DriverHomeSave {
             game.missionType='freeroam';
             game.changeCity(data.city);
         }
-        game.startMission(data.mission.type);
+        game.startMission(data.mission.type,true);
         // O segundo carro do assalto só nasce após a primeira entrega.
         // Reconstruir a fase ANTES de aplicar posições por índice.
         if(data.regional &&
@@ -319,26 +326,40 @@ class DriverHomeSave {
             if(typeof game.updateChapterMenu==='function')game.updateChapterMenu();
         }
         game.mode=data.mode==='on_foot'?'on_foot':'driving';
-        const t=data.tanner||{};
+        // No menu Continuar a primeira atualização do comércio ainda não ocorreu.
+        // Só resolver o catálogo antecipadamente ao restaurar um imóvel salvo.
+        const property=game.mode==='on_foot'&&DriverHomeSave.savedProperty(data);
+        if(property&&!game.city.interiors.some(p=>p.id===data.interior))
+            game.openWorld?.rebuildCity();
+        game.interiorPlace=data.interior && game.mode==='on_foot' ?
+            (game.city.interiors.find(p=>p.id===data.interior)||null):null;
+        const t=data.tanner||{},inside=game.interiorPlace?.r94&&game.interiorPlace.inside;
         game.tanner.setPosition(
-            DriverHomeSave.bounded(t.x,-1500,1500),
+            inside?DriverHomeSave.bounded(t.x,inside.x-10.8,inside.x+10.8):
+                DriverHomeSave.bounded(t.x,-1500,1500),
             DriverHomeSave.bounded(t.y,0,150),
-            DriverHomeSave.bounded(t.z,-500,DriverHomeSave.maxSaveZ(game.city)),
+            inside?DriverHomeSave.bounded(t.z,inside.z-9.8,inside.z+9.8):
+                DriverHomeSave.bounded(t.z,-500,DriverHomeSave.maxSaveZ(game.city)),
             DriverHomeSave.bounded(t.heading,-30,30)
         );
         game.tanner.setVisible(game.mode==='on_foot');
-        game.interiorPlace=data.interior && game.mode==='on_foot' ?
-            (game.city.interiors.find(p=>p.id===data.interior)||null):null;
         if(data.interiorDoors&&typeof data.interiorDoors==='object'){
             for(const place of game.city.interiors||[]){
-                const doors=(place.r83Blueprint||place.r84Blueprint)?.doors;
                 const saved=data.interiorDoors[place.id];
+                if(place.deferredInterior){
+                    if(!place.indoorDoors)continue;
+                    place.indoorDoors=Array.isArray(saved)?saved.slice(0,2).map(v=>v===true):[];
+                    if(!place.activePlan)continue;
+                }
+                const doors=(place.r83Blueprint||place.r84Blueprint)?.doors;
                 if(!doors||!Array.isArray(saved))continue;
                 doors.forEach((door,i)=>{
                     if(typeof saved[i]==='boolean')door.open=saved[i];
                 });
             }
         }
+        game.loadInteriorResources?.(game.interiorPlace);
+        game.audio?.setRoomTone?.(game.interiorPlace?.kind||null);
         game.setWeather(data.weather||'day');
         game.cameraRig.lastMode=-1;
         game.cameraRig.focus=null;

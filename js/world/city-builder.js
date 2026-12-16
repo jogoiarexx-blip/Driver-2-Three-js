@@ -98,6 +98,7 @@
 
             resetCityForPreset(presetKey) {
                 this.ready=false;
+                this.releaseInteriorShell();
                 this.preset = CITY_PRESETS[presetKey] || CITY_PRESETS.chicago;
                 if(typeof DriverChicagoSourceWorld!=='undefined')DriverChicagoSourceWorld.apply(this);
                 this.buildSequence++;
@@ -623,8 +624,7 @@
                    typeof DriverChicagoAccessibleInteriorsR83!=='undefined')
                     DriverChicagoAccessibleInteriorsR83.register(this);
                 this.buildInteriorRooms();
-                // R82 physical room blueprints exist before player interaction.
-                // Only the ACTIVE room's meshes are built when Tanner enters.
+                // Registrar as portas e adiar as plantas e malhas até a entrada.
                 if(this.preset.id==='chicago' &&
                    typeof DriverChicagoModularInteriorsR82!=='undefined')
                     DriverChicagoModularInteriorsR82.prepare(this);
@@ -1828,76 +1828,107 @@
                     DriverSpecialStructures.store(this,cx,cz,id);
             }
 
+            // A rua precisa apenas das portas, saídas e coordenadas de save.
             buildInteriorRooms() {
-                const make=(x,y,z,w,h,d,color)=>{
-                    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-                        new THREE.MeshLambertMaterial({color}));
-                    mesh.position.set(x,y,z);this.cityGroup.add(mesh);
-                };
-                for (const place of this.interiors) {
-                    const x=place.inside.x,z=place.inside.z;
-                    const home=place.id==='home';
-                    // The long R84 stair rises to 7.2m. Raise its
-                    // existing visual shell, or the old 6.4m roof
-                    // would clip through the 24th step.
-                    const tall=place.id==='r84-greektown-loft';
-                    const wallHeight=tall?10.4:6.6;
-                    make(x,-0.14,z,24,0.28,22,home?0x665243:0x334155);
-                    make(x,wallHeight/2,z+10.8,24,wallHeight,0.6,
-                        home?0xd6c5a5:0x64748b);
-                    make(x-11.8,wallHeight/2,z,0.6,wallHeight,22,
-                        home?0xb5a48d:0x475569);
-                    make(x+11.8,wallHeight/2,z,0.6,wallHeight,22,
-                        home?0xb5a48d:0x475569);
-                    make(x-6.7,wallHeight/2,z-10.8,10,wallHeight,0.6,
-                        home?0xd6c5a5:0x64748b);
-                    make(x+6.7,wallHeight/2,z-10.8,10,wallHeight,0.6,
-                        home?0xd6c5a5:0x64748b);
-                    make(x,tall?10.35:6.4,z,24,0.35,22,
-                        home?0x9a8667:0x1e293b);
-                    if (home) {
-                        // Mesa de save mantida no local original, sem
-                        // móveis antigos sobrepondo os cômodos aprimorados.
-                        make(x,0.8,z+4,4,1.6,2.2,0x92400e);
-                        make(x,1.65,z+4,2.2,0.25,1.0,0x166534);
-                        place.savePoint={x,z:z+4};
-                    } else if(place.kind==='diner'){
-                        // Balcão central, banquetas e mesas de uma lanchonete 70s.
-                        make(x,1,z+4.2,15,2,2.2,0x92400e);
-                        make(x,2.2,z+4.2,14,.2,2.2,0xffedd5);
-                        for(const offset of [-7,0,7]){
-                            make(x+offset,.7,z-1,3,1.4,3,0x991b1b);
-                            make(x+offset,.5,z-5,3,1,2.2,0x78350f);
-                        }
-                    } else if(place.kind==='garage'){
-                        // Bancada, prateleiras, carroceria e ferramentas.
-                        make(x-6,1.3,z+5,8,2.6,2,0x334155);
-                        make(x+4,.55,z+2,5.5,1.1,9,0x64748b);
-                        make(x+4,1.15,z+2,4,0.3,7,0xfacc15);
-                        for(const offset of [-3,0,3])
-                            make(x-8,2.1,z+offset,1,0.35,1.2,0xf97316);
-                    } else if(
-                        (typeof DriverChicagoModularInteriorsR82!=='undefined' &&
-                            DriverChicagoModularInteriorsR82.manages(place))||
-                        (typeof DriverChicagoAccessibleInteriorsR83!=='undefined' &&
-                            DriverChicagoAccessibleInteriorsR83.manages(place))||
-                        (typeof DriverChicagoVerticalInteriorsR84!=='undefined' &&
-                            DriverChicagoVerticalInteriorsR84.manages(place))){
-                        // R82-R84 furniture is collidable and lazy-loaded.
-                        // R82 furniture/partitions are truly collidable,
-                        // not always-present cosmetic generic crates.
-                    } else {
-                        for(const dx of [-6,0,6])
-                            make(x+dx,1,z+3,3.3,2,3.3,0x78350f);
-                    }
+                for(const place of this.interiors){
+                    const {x,z}=place.inside;
                     place.exit={x,z:z-8.8};
-                    if(typeof DriverSpecialStructures!=='undefined'&&!tall&&
-                       !(typeof DriverChicagoVerticalInteriorsR84!=='undefined' &&
-                          DriverChicagoVerticalInteriorsR84.manages(place)))
-                        DriverSpecialStructures.interior(this,place);
-                    if(home&&typeof DriverTannerHomeInterior!=='undefined')
-                        DriverTannerHomeInterior.build(this,place);
+                    if(place.id==='home')place.savePoint={x,z:z+4};
                 }
+            }
+
+            // A planta também serve às consultas físicas e aos testes de navegação.
+            // Acessar a porta externa ou salvar na rua não constrói a planta.
+            deferInteriorPlan(place,key,builder,enhance) {
+                place.deferredInterior=true;
+                if(key!=='r82Blueprint')place.indoorDoors=[];
+                Object.defineProperty(place,key,{get(){
+                    if(!this.activePlan){
+                        this.activePlan=builder();
+                        enhance?.();
+                        this.activePlan.doors?.forEach((door,i)=>{
+                            if(typeof this.indoorDoors?.[i]==='boolean')
+                                door.open=this.indoorDoors[i];
+                        });
+                    }
+                    return this.activePlan;
+                }});
+            }
+
+            releaseInteriorShell() {
+                const room=this.interiorShell;
+                if(!room)return;
+                this.interiorShell=null;
+                const {place,group}=room;
+                if(place.indoorDoors&&place.activePlan?.doors)
+                    place.indoorDoors=place.activePlan.doors.map(door=>door.open);
+                place.activePlan=null;
+                this.cityGroup.remove(group);
+                GPUResourceUtils.disposeSubtree(group);
+                this.tannerHomeFurnitureBoxes=[];
+                this.tannerHomeInteriorStats=null;
+            }
+
+            loadInteriorShell(place) {
+                if(!place||place.r94||this.interiorShell?.place===place)return;
+                this.releaseInteriorShell();
+                const group=new THREE.Group();
+                group.name='interior-shell-'+place.id;
+                const parts=[];
+                const make=(x,y,z,w,h,d,color)=>parts.push([x,y,z,w,h,d,color,false]);
+                const x=place.inside.x,z=place.inside.z;
+                const home=place.id==='home';
+                // The long R84 stair rises to 7.2m. Raise its
+                // existing visual shell, or the old 6.4m roof
+                // would clip through the 24th step.
+                const tall=place.id==='r84-greektown-loft';
+                const wallHeight=tall?10.4:6.6;
+                make(x,-0.14,z,24,0.28,22,home?0x665243:0x334155);
+                make(x,wallHeight/2,z+10.8,24,wallHeight,0.6,
+                    home?0xd6c5a5:0x64748b);
+                make(x-11.8,wallHeight/2,z,0.6,wallHeight,22,
+                    home?0xb5a48d:0x475569);
+                make(x+11.8,wallHeight/2,z,0.6,wallHeight,22,
+                    home?0xb5a48d:0x475569);
+                make(x-6.7,wallHeight/2,z-10.8,10,wallHeight,0.6,
+                    home?0xd6c5a5:0x64748b);
+                make(x+6.7,wallHeight/2,z-10.8,10,wallHeight,0.6,
+                    home?0xd6c5a5:0x64748b);
+                make(x,tall?10.35:6.4,z,24,0.35,22,
+                    home?0x9a8667:0x1e293b);
+                if (home) {
+                    // Mesa de save mantida no local original, sem
+                    // móveis antigos sobrepondo os cômodos aprimorados.
+                    make(x,0.8,z+4,4,1.6,2.2,0x92400e);
+                    make(x,1.65,z+4,2.2,0.25,1.0,0x166534);
+                } else if(place.kind==='diner'){
+                    // Balcão central, banquetas e mesas de uma lanchonete 70s.
+                    make(x,1,z+4.2,15,2,2.2,0x92400e);
+                    make(x,2.2,z+4.2,14,.2,2.2,0xffedd5);
+                    for(const offset of [-7,0,7]){
+                        make(x+offset,.7,z-1,3,1.4,3,0x991b1b);
+                        make(x+offset,.5,z-5,3,1,2.2,0x78350f);
+                    }
+                } else if(place.kind==='garage'){
+                    // Bancada, prateleiras, carroceria e ferramentas.
+                    make(x-6,1.3,z+5,8,2.6,2,0x334155);
+                    make(x+4,.55,z+2,5.5,1.1,9,0x64748b);
+                    make(x+4,1.15,z+2,4,0.3,7,0xfacc15);
+                    for(const offset of [-3,0,3])
+                        make(x-8,2.1,z+offset,1,0.35,1.2,0xf97316);
+                } else if(!place.deferredInterior){
+                    for(const dx of [-6,0,6])
+                        make(x+dx,1,z+3,3.3,2,3.3,0x78350f);
+                }
+                if(typeof DriverSpecialStructures!=='undefined'&&!tall&&
+                   !(typeof DriverChicagoVerticalInteriorsR84!=='undefined' &&
+                      DriverChicagoVerticalInteriorsR84.manages(place)))
+                    DriverSpecialStructures.interior(this,place,group);
+                if(home&&typeof DriverTannerHomeInterior!=='undefined')
+                    DriverTannerHomeInterior.build(this,place,group);
+                DriverSpecialStructures.pack(group,parts,'interior-base-'+place.id);
+                this.cityGroup.add(group);
+                this.interiorShell={place,group};
             }
 
             interiorAt(x,z) {

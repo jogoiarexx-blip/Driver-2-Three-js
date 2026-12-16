@@ -139,18 +139,23 @@ class DriverChicagoVerticalInteriorsR84 {
         if(city?.preset?.id!=='chicago')return null;
         let n=0;
         for(const place of city.interiors||[]){
-            if(!this.manages(place)||place.r84Blueprint)continue;
-            place.r84Blueprint=this.blueprint(place);
-            // R85 adds one genuine doorway to each of these two
-            // preexisting rooms. It never creates a new city lot.
-            if(typeof DriverChicagoIndoorNavigationR85!=='undefined')
-                DriverChicagoIndoorNavigationR85.enhance(this,place);
+            if(!this.manages(place)||'r84Blueprint' in place)continue;
+            const enhance=()=>{
+                if(typeof DriverChicagoIndoorNavigationR85!=='undefined')
+                    DriverChicagoIndoorNavigationR85.enhance(this,place);
+            };
+            if(city.deferInteriorPlan)
+                city.deferInteriorPlan(place,'r84Blueprint',()=>this.blueprint(place),enhance);
+            else{
+                place.r84Blueprint=this.blueprint(place);
+                enhance();
+            }
             place.r84Loaded=false;n++;
         }
         if(!city.chicagoVerticalInteriorsR84)
             city.chicagoVerticalInteriorsR84={
                 version:this.VERSION,
-                prepared:(city.interiors||[]).filter(p=>p.r84Blueprint).length,
+                prepared:(city.interiors||[]).filter(p=>'r84Blueprint' in p).length,
                 loadCount:0,unloadCount:0,liveRoomId:null};
         return n;
     }
@@ -212,7 +217,7 @@ class DriverChicagoVerticalInteriorsR84 {
             typeof DriverSpecialStructures==='undefined')return 0;
         const parts=[];
         for(const p of city.interiors||[]){
-            if(!p.r84Blueprint)continue;
+            if(!this.manages(p))continue;
             const b=(city.districtBuildings||[]).find(
                 b=>b.id===p.r84SourceLot);
             if(!b)continue;
@@ -268,6 +273,7 @@ class DriverChicagoVerticalInteriorsR84 {
         if(group)city.cityGroup?.remove(group);
         const geos=new Set(),mats=new Set();
         group?.traverse?.(obj=>{
+            if(obj.isInstancedMesh)obj.dispose?.();
             if(obj.geometry)geos.add(obj.geometry);
             const own=Array.isArray(obj.material)?obj.material:[obj.material];
             for(const m of own)if(m)mats.add(m);

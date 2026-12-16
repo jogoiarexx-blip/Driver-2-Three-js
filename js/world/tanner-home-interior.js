@@ -27,15 +27,17 @@ class DriverTannerHomeInterior {
         texture.magFilter=THREE.NearestFilter;
         return texture;
     }
-    static build(city,place){
+    static build(city,place,parent=city.cityGroup){
         if(place?.id!=='home'||!city?.cityGroup)return null;
         const x=place.inside.x,z=place.inside.z;
         const floor=new THREE.Mesh(
             new THREE.BoxGeometry(23,.06,21),
-            new THREE.MeshLambertMaterial({map:this.floorTexture()}));
+            new THREE.MeshLambertMaterial({map:typeof DriverInteriorFinishes==='undefined'?
+                this.floorTexture():DriverInteriorFinishes.cached('home:parquet',()=>this.floorTexture())}));
         floor.position.set(x,.055,z);
         floor.receiveShadow=true;
-        city.cityGroup.add(floor);
+        floor.name='tanner-home-floor';
+        parent.add(floor);
 
         // [x,y,z,w,h,d,cor,emissivo], agrupado em 2 InstancedMesh.
         const parts=[],solid=[];
@@ -128,7 +130,7 @@ class DriverTannerHomeInterior {
             add(0,5.79,dz,1.28,.10,.88,lamp,true);
         }
         if(typeof DriverSpecialStructures!=='undefined')
-            DriverSpecialStructures.pack(city.cityGroup,parts,'tanner-home-rev2');
+            DriverSpecialStructures.pack(parent,parts,'tanner-home-rev2');
         // A mesa original de save ocupa o corredor em z+4:
         // o jogador encosta nela para usar E, mas não a atravessa.
         solid.push({minX:x-2.05,maxX:x+2.05,

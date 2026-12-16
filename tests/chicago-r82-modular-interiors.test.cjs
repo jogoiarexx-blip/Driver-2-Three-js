@@ -181,5 +181,17 @@ test('R82: save validation accepts modular interior ids without breaking old sav
   'changing old save format is not allowed, only addition to whitelist');
  const engine=fs.readFileSync('js/engine/driver2-game-engine.js','utf8');
  assert(engine.includes('DriverChicagoModularInteriorsR82.enter('));
- assert(engine.includes('room.r82Loaded&&room!==this.interiorPlace'));
+ // Menu Continuar e botão de carregar usam o mesmo ciclo da porta.
+ assert(code.includes('game.loadInteriorResources?.(game.interiorPlace)'));
+ const Engine=vm.runInNewContext(engine+'\nDriver2GameEngine',{window:{}});
+ const oldRoom={id:'r78-loop-shop'},nextRoom={id:'home'},events=[];
+ const game=Object.assign(Object.create(Engine.prototype),{
+  loadedInterior:oldRoom,city:{interiors:[oldRoom,nextRoom],
+   releaseInteriorShell(){events.push('unload')},
+   loadInteriorShell(room){events.push(room.id)}}});
+ game.loadInteriorResources(nextRoom);
+ game.loadInteriorResources(nextRoom);
+ game.loadInteriorResources(null);
+ assert.deepEqual(events,['unload','home','unload']);
+ assert.equal(game.loadedInterior,null);
 });

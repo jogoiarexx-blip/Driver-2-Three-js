@@ -1,4 +1,4 @@
-/** Acabamentos em lotes e texturas geradas uma vez por visita. */
+/** Acabamentos em lotes e texturas geradas na primeira visita. */
 class DriverInteriorFinishes {
     static STYLES = {
         casa:          { floor: 'wood',     colors: ['#a77c53','#936a45'], trim: 0x68492f, accent: 0x876741, light: 0xffdfb7 },
@@ -140,6 +140,25 @@ class DriverInteriorFinishes {
         return parts;
     }
 
+    // LRU de quatro imagens de até 512² (até 4 MiB de pixels RGBA).
+    // Ao sair, disposeSubtree libera a cópia WebGL. Na próxima visita
+    // reenviamos a textura para a GPU sem redesenhar o Canvas2D.
+    static recent = new Map();
+    static cached(key, create) {
+        const cache=this.recent;
+        let texture=cache.get(key);
+        if(texture){
+            cache.delete(key);
+            texture.needsUpdate=true;
+        }else{
+            texture=create();
+            if(!texture)return null;
+            if(cache.size>=4)cache.delete(cache.keys().next().value);
+        }
+        cache.set(key,texture);
+        return texture;
+    }
+
     static texture(canvas) {
         const map = new THREE.CanvasTexture(canvas);
         map.encoding = THREE.sRGBEncoding;
@@ -147,7 +166,7 @@ class DriverInteriorFinishes {
         return map;
     }
 
-    static addFloor(group, layout, style, sx, sz) {
+    static floorMap(layout, style) {
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 512;
         const ctx = canvas.getContext('2d');
@@ -188,8 +207,15 @@ class DriverInteriorFinishes {
         edges.addColorStop(1,'#161c3766');
         ctx.fillStyle=edges;
         ctx.fillRect(0,0,w,h);
+        return this.texture(canvas);
+    }
+
+    static addFloor(group, layout, style, sx, sz, kind) {
+        // As sombras dos móveis dependem do layout, não do endereço.
+        const map=this.cached('floor:'+kind,()=>this.floorMap(layout,style));
+        if(!map)return;
         const mesh=new THREE.Mesh(new THREE.PlaneGeometry(24,22),
-            new THREE.MeshLambertMaterial({color:0xc7c7c7,map:this.texture(canvas)}));
+            new THREE.MeshLambertMaterial({color:0xc7c7c7,map}));
         mesh.name='interior-floor-finish';
         mesh.rotation.x=-Math.PI/2;
         mesh.position.set(sx,.003,sz);
@@ -219,14 +245,10 @@ class DriverInteriorFinishes {
         group.add(wheels);
     }
 
-    static addSigns(group, label, kind, style, sx, sz) {
-        const rearArea = {
-            luxo:'Bar', restaurante:'Cozinha', taxi:'Despacho', hospital:'Enfermaria',
-            delegacia:'Celas', clube:'Telão', loja:'Prateleiras'
-        }[kind];
+    static signMap(label,style,rearArea) {
         const canvas=document.createElement('canvas');
         canvas.width=512;
-        canvas.height=512;
+        canvas.height=rearArea?512:256;
         const ctx=canvas.getContext('2d');
         if (!ctx) return;
         const border='#'+style.accent.toString(16).padStart(6,'0');
@@ -245,11 +267,23 @@ class DriverInteriorFinishes {
         sign(128,'#23303c',border,label.toLocaleUpperCase('pt-BR'));
         if (rearArea) sign(256,'#23303c',border,rearArea.toLocaleUpperCase('pt-BR'));
 
+        return this.texture(canvas);
+    }
+
+    static addSigns(group, label, kind, style, sx, sz) {
+        const rearArea = {
+            luxo:'Bar', restaurante:'Cozinha', taxi:'Despacho', hospital:'Enfermaria',
+            delegacia:'Celas', clube:'Telão', loja:'Prateleiras'
+        }[kind];
+        const map=this.cached('sign:'+kind+':'+label,()=>this.signMap(label,style,rearArea));
+        if(!map)return;
+        const scale=512/map.image.height;
         const positions=[],uv=[],indices=[];
         function quad(vertices,top,bottom) {
             const first=positions.length/3;
             for (const [x,y,z] of vertices) positions.push(sx+x,y,sz+z);
-            uv.push(0,bottom,1,bottom,1,top,0,top);
+            const v0=1-(1-bottom)*scale,v1=1-(1-top)*scale;
+            uv.push(0,v0,1,v0,1,v1,0,v1);
             indices.push(first,first+1,first+2,first,first+2,first+3);
         }
         quad([[-1.02,4.68,-10.39],[1.02,4.68,-10.39],[1.02,5.19,-10.39],[-1.02,5.19,-10.39]],.998,.752);
@@ -259,7 +293,7 @@ class DriverInteriorFinishes {
         geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
         geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
         geometry.setIndex(indices);
-        const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:this.texture(canvas)}));
+        const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map}));
         mesh.name='interior-wayfinding';
         group.add(mesh);
     }

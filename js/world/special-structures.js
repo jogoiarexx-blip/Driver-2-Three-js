@@ -218,7 +218,7 @@ class DriverSpecialStructures {
         // Não cobrir o portal funcional x=centro.
         this.pack(city.cityGroup,p,'store-'+id);
     }
-    static interior(city,place) {
+    static interior(city,place,parent=city.cityGroup) {
         const t=this.palette(city.preset.id),x=place.inside.x,z=place.inside.z;
         const p=[],home=place.id==='home';
         // Iluminação e sancas nas paredes, fora do trajeto central.
@@ -266,7 +266,7 @@ class DriverSpecialStructures {
             for(const dz of [0,5])
                 p.push([x+7.3,3.8,z+dz,1.0,.25,.7,t.light,true]);
         }
-        this.pack(city.cityGroup,p,'interior-'+place.id);
+        this.pack(parent,p,'interior-'+place.id);
     }
     static station(city,cx,cz) {
         const t=this.palette(city.preset.id),p=[];

@@ -151,7 +151,7 @@ class DriverChicagoAccessibleInteriorsR83 {
         if(state?.entrySignsBuilt)return 0;
         const parts=[];
         for(const place of city.interiors||[]){
-            if(!place.r83Blueprint)continue;
+            if(!this.manages(place))continue;
             const b=(city.districtBuildings||[]).find(
                 b=>b.id===place.r83SourceLot);
             if(!b)continue;
@@ -171,14 +171,16 @@ class DriverChicagoAccessibleInteriorsR83 {
         if(city?.preset?.id!=='chicago')return null;
         let n=0;
         for(const place of city.interiors||[]){
-            if(!this.manages(place)||place.r83Blueprint)continue;
-            place.r83Blueprint=this.blueprint(place);
+            if(!this.manages(place)||'r83Blueprint' in place)continue;
+            if(city.deferInteriorPlan)
+                city.deferInteriorPlan(place,'r83Blueprint',()=>this.blueprint(place));
+            else place.r83Blueprint=this.blueprint(place);
             place.r83Loaded=false;
             n++;
         }
         city.chicagoAccessibleInteriorsR83={
             version:this.VERSION,prepared:(city.interiors||[])
-                .filter(p=>p.r83Blueprint).length,
+                .filter(p=>'r83Blueprint' in p).length,
             loadCount:0,unloadCount:0,liveRoomId:null};
         return n;
     }
@@ -282,6 +284,7 @@ class DriverChicagoAccessibleInteriorsR83 {
         if(place.r83Group)city.cityGroup?.remove(place.r83Group);
         const geos=new Set(),mats=new Set();
         place.r83Group?.traverse?.(object=>{
+            if(object.isInstancedMesh)object.dispose?.();
             if(object.geometry)geos.add(object.geometry);
             for(const m of Array.isArray(object.material)?
                 object.material:[object.material])if(m)mats.add(m);

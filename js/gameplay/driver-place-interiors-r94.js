@@ -194,13 +194,13 @@ class DriverPlaceInteriorsR94 {
     // -------------------------------------------------------------- registro
     static register(city,place,index){
         const sx=this.BASE_X+index*this.SPACING,sz=this.BASE_Z;
-        const L=this.layout(place.type);
+        const counter=this.COUNTERS[place.type];
         place.inside={x:sx,z:sz};
         place.interior={
             id:place.id,name:place.name,kind:place.type,r94:true,placeId:place.id,
             door:{x:place.door.x,z:place.door.z},outPos:{x:place.out.x,z:place.out.z},
             inside:{x:sx,z:sz},exit:{x:sx,z:sz-8.8},
-            counter:{x:sx+L.counter.x,z:sz+L.counter.z,label:L.counter.label}
+            counter:{x:sx+counter.x,z:sz+counter.z,label:counter.label}
         };
         city.interiors=city.interiors.filter(p=>p.id!==place.id);
         city.interiors.push(place.interior);
@@ -232,7 +232,7 @@ class DriverPlaceInteriorsR94 {
         }
         const meshes=typeof DriverSpecialStructures!=='undefined'?
             DriverSpecialStructures.pack(group,abs,'r94-room-'+interior.id,this.roomMaterials):[];
-        finishes.addFloor(group,L,style,sx,sz);
+        finishes.addFloor(group,L,style,sx,sz,interior.kind);
         finishes.addSigns(group,interior.name||L.counter.label,interior.kind,style,sx,sz);
         finishes.addWheels(group,interior.kind,sx,sz);
         const light=new THREE.PointLight(style.light,.52,25);

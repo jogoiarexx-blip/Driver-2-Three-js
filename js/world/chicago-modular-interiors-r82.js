@@ -143,18 +143,21 @@ class DriverChicagoModularInteriorsR82 {
         if(city?.preset?.id!=='chicago')return null;
         let prepared=0;
         for(const place of city.interiors||[]){
-            if(!this.manages(place)||place.r82Blueprint)continue;
-            const blue=this.blueprint(place);
-            // Physical and visual dimensions are derived from one source.
-            place.r82Blueprint=blue;
-            place.r82Status=blue.status;
-            place.r82Rooms=blue.rooms.map(r=>r.name);
+            if(!this.manages(place)||'r82Blueprint' in place)continue;
+            const build=()=>{
+                const blue=this.blueprint(place);
+                place.r82Rooms=blue.rooms.map(r=>r.name);
+                return blue;
+            };
+            place.r82Status=this.IDS[place.id].status;
+            if(city.deferInteriorPlan)city.deferInteriorPlan(place,'r82Blueprint',build);
+            else place.r82Blueprint=build();
             place.r82Loaded=false;
             prepared++;
         }
         city.chicagoModularInteriorsR82={
             version:this.VERSION,prepared:(
-                city.interiors||[]).filter(p=>p.r82Blueprint).length,
+                city.interiors||[]).filter(p=>'r82Blueprint' in p).length,
             liveRoomId:null,loadCount:0,unloadCount:0,
             certifiedPS1:false
         };
@@ -163,10 +166,10 @@ class DriverChicagoModularInteriorsR82 {
     static blocked(city,x,z,radius=.55){
         if(!this.managesPoint(city,x,z))return false;
         const r=Number.isFinite(radius)&&radius>=0?radius:.55;
-        const place=city.interiors.find(p=>p.r82Blueprint&&
+        const place=city.interiors.find(p=>this.manages(p)&&
             Math.abs(x-p.inside.x)<12.5&&
             Math.abs(z-p.inside.z)<11.5);
-        if(!place)return false;
+        if(!place?.r82Blueprint)return false;
         return place.r82Blueprint.colliders.some(c=>
             x+r>c.minX&&x-r<c.maxX&&z+r>c.minZ&&z-r<c.maxZ);
     }
@@ -216,6 +219,7 @@ class DriverChicagoModularInteriorsR82 {
         // and one material per channel. Dispose all owned assets ONCE.
         const geos=new Set(),mats=new Set();
         for(const mesh of place.r82Meshes||[]){
+            if(mesh.isInstancedMesh)mesh.dispose?.();
             if(mesh.geometry)geos.add(mesh.geometry);
             if(mesh.material){
                 for(const m of Array.isArray(mesh.material)?

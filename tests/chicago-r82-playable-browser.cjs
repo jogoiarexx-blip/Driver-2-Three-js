@@ -64,6 +64,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
     allEntered=allEntered&&entered&&loaded&&insideMatch;
     allExited=allExited&&left&&unloaded&&exitWorld;
    }
+   const home=city.interiors.find(p=>p.id==='home');
+   const coldHome=!city.tannerHomeFurnitureBoxes.length;
+   game.enterInterior(home);
+   const homeFurniture=city.tannerHomeFurnitureBoxes.length;
+   game.leaveInterior();
+   const releasedHome=!city.tannerHomeFurnitureBoxes.length;
    game.mode=originalMode;
    const p=city.interiors.find(p=>p.id==='r78-goose-warehouse');
    if(p&&game.playerCar){
@@ -78,8 +84,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
      loadedAfter:city.interiors.filter(i=>i.r82Loaded).length,
      maxLive,allEntered,allExited,observations,
      hasOriginalHome:city.interiors.some(x=>x.id==='home'&&
-       !x.r82Blueprint),savedHomeFurniture:
-       (city.tannerHomeFurnitureBoxes||[]).length,
+       !x.r82Blueprint),savedHomeFurniture:homeFurniture,coldHome,releasedHome,
      r81Office:city.chicagoGooseIndustrialR81?.roomRegistered,
      r81Links:city.chicagoGooseIndustrialR81?.links?.length||0,
      r80Rails:city.chicagoRiverfrontR80?.railsCreated||0,
@@ -107,7 +112,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
     p.westWall&&p.eastWall&&p.westDoorOpen&&p.eastDoorOpen&&
     p.rightRoomOpen&&p.loaded&&p.groupExists&&
     p.partitionMeshes>=1&&p.unloaded&&!p.multiStorey));
-  assert(report.hasOriginalHome&&report.savedHomeFurniture>4);
+  assert(report.hasOriginalHome&&report.coldHome&&report.savedHomeFurniture>4&&report.releasedHome);
   assert(report.r81Office&&report.r81Links===4);
   assert.equal(report.r80Rails,66);
   assert.equal(report.r79Corridors,2);

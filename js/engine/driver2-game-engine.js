@@ -626,7 +626,11 @@
                 this.missionMarkers.push({ mesh, x, z, collected: false });
             }
 
-            startMission(type) {
+            startMission(type,restoring=false) {
+                if(this.loadedInterior){
+                    this.unloadInteriorResources();
+                    this.audio?.setRoomTone?.(null);
+                }
                 this.openWorld?.onMainMissionStart(type);
                 if(type.startsWith('story_'))this.storyCampaign=true;
                 if(typeof DriverRegionalMissions!=='undefined' &&
@@ -825,6 +829,7 @@
                     const room=this.city.interiors.find(p=>p.id==='warehouse');
                     this.mode='on_foot';
                     this.interiorPlace=room||null;
+                    if(room&&!restoring)this.loadInteriorResources(room);
                     const spawn=room?room.exit:{x:200,z:-175};
                     this.tanner.setPosition(spawn.x,0,spawn.z+0.4,0);
                     this.tanner.setVisible(true);
@@ -1213,9 +1218,13 @@
                 }
             }
 
-            enterInterior(place) {
-                if(!place||this.mode!=='on_foot')return false;
-                this.interiorPlace=place;
+            // Entradas normais, reinício da missão e restauração usam a mesma
+            // montagem. Som e teleporte ficam apenas na ação de atravessar a porta.
+            loadInteriorResources(place) {
+                if(this.loadedInterior===place)return;
+                this.unloadInteriorResources();
+                if(!place)return;
+                this.city.loadInteriorShell(place);
                 if(typeof DriverChicagoModularInteriorsR82!=='undefined')
                     DriverChicagoModularInteriorsR82.enter(this.city,place);
                 if(typeof DriverChicagoAccessibleInteriorsR83!=='undefined')
@@ -1224,6 +1233,30 @@
                     DriverChicagoVerticalInteriorsR84.enter(this.city,place);
                 if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
                     DriverPlaceInteriorsR94.enter(this.city,place);
+                this.loadedInterior=place;
+            }
+
+            unloadInteriorResources() {
+                const place=this.loadedInterior;
+                if(!place)return;
+                this.loadedInterior=null;
+                // A troca de cidade já descartou a geração anterior inteira.
+                if(!this.city.interiors.includes(place))return;
+                if(typeof DriverChicagoModularInteriorsR82!=='undefined')
+                    DriverChicagoModularInteriorsR82.leave(this.city,place);
+                if(typeof DriverChicagoAccessibleInteriorsR83!=='undefined')
+                    DriverChicagoAccessibleInteriorsR83.leave(this.city,place);
+                if(typeof DriverChicagoVerticalInteriorsR84!=='undefined')
+                    DriverChicagoVerticalInteriorsR84.leave(this.city,place);
+                if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
+                    DriverPlaceInteriorsR94.leave(this.city,place);
+                this.city.releaseInteriorShell();
+            }
+
+            enterInterior(place) {
+                if(!place||this.mode!=='on_foot')return false;
+                if(this.city)this.loadInteriorResources(place);
+                this.interiorPlace=place;
                 this.weaponR95?.holster(true);
                 this.audio?.playShopBell?.();
                 this.audio?.setRoomTone?.(place.kind||null);
@@ -1251,14 +1284,7 @@
             leaveInterior() {
                 const place=this.interiorPlace;
                 if(!place)return false;
-                if(typeof DriverChicagoModularInteriorsR82!=='undefined')
-                    DriverChicagoModularInteriorsR82.leave(this.city,place);
-                if(typeof DriverChicagoAccessibleInteriorsR83!=='undefined')
-                    DriverChicagoAccessibleInteriorsR83.leave(this.city,place);
-                if(typeof DriverChicagoVerticalInteriorsR84!=='undefined')
-                    DriverChicagoVerticalInteriorsR84.leave(this.city,place);
-                if(place.r94&&typeof DriverPlaceInteriorsR94!=='undefined')
-                    DriverPlaceInteriorsR94.leave(this.city,place);
+                if(this.city)this.unloadInteriorResources();
                 this.audio?.setRoomTone?.(null);
                 this.audio?.playShopBell?.();
                 this.interiorPlace=null;
@@ -1303,32 +1329,6 @@
                     return false;
                 }
                 const ok=this.homeSave.restore(this,save);
-                // R82: reconcile lazy-loaded geometry after checkpoint
-                // restore, while keeping all existing save data untouched.
-                if(ok&&typeof DriverChicagoModularInteriorsR82!=='undefined'){
-                    for(const room of this.city?.interiors||[])
-                        if(room.r82Loaded&&room!==this.interiorPlace)
-                            DriverChicagoModularInteriorsR82.leave(this.city,room);
-                    if(this.interiorPlace)
-                        DriverChicagoModularInteriorsR82.enter(
-                            this.city,this.interiorPlace);
-                }
-                if(ok&&typeof DriverChicagoAccessibleInteriorsR83!=='undefined'){
-                    for(const room of this.city?.interiors||[])
-                        if(room.r83Loaded&&room!==this.interiorPlace)
-                            DriverChicagoAccessibleInteriorsR83.leave(this.city,room);
-                    if(this.interiorPlace)
-                        DriverChicagoAccessibleInteriorsR83.enter(
-                            this.city,this.interiorPlace);
-                }
-                if(ok&&typeof DriverChicagoVerticalInteriorsR84!=='undefined'){
-                    for(const room of this.city?.interiors||[])
-                        if(room.r84Loaded&&room!==this.interiorPlace)
-                            DriverChicagoVerticalInteriorsR84.leave(this.city,room);
-                    if(this.interiorPlace)
-                        DriverChicagoVerticalInteriorsR84.enter(
-                            this.city,this.interiorPlace);
-                }
                 this.showSaveStatus(ok?'Partida carregada com sucesso!':
                     'Não foi possível restaurar a partida.');
                 if(ok)document.getElementById('player-state-badge').textContent=
