@@ -128,8 +128,8 @@ class DriverPlaceBuildingsR94 {
         }
         const kit=this.KITS[place.type]||this.KITS.loja;
         kit.call(this,out,style,place);
-        // R97: funde as malhas estáticas por material (1 draw call por material,
-        // em vez de ~25 por local). Letreiros (texturas únicas) viram 1 malha cada.
+        // Um lote opaco por tipo de iluminação em cada fachada. Vidros e
+        // letreiros continuam separados, com seus materiais e UVs originais.
         this.merge(g);
         // Posição: a base da porta fica na face da parede.
         g.position.set(plan.wall.x,place.y||0,plan.wall.z);
@@ -148,16 +148,37 @@ class DriverPlaceBuildingsR94 {
         const meshes=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.material&&!Array.isArray(o.material))meshes.push(o);});
         for(const m of meshes){
             const geo=m.geometry;if(!geo.attributes?.position)continue;
-            const key=m.material.uuid;
-            let b=buckets.get(key);if(!b){b={material:m.material,pos:[],nor:[],uv:[],idx:[],base:0};buckets.set(key,b);}
+            const source=m.material;
+            const solid=!source.map&&!source.transparent&&
+                (source.isMeshLambertMaterial||source.isMeshBasicMaterial);
+            const key=solid?source.type:source.uuid;
+            let b=buckets.get(key);
+            if(!b){
+                let material=source;
+                if(solid){
+                    if(!this.cache.mat.has(key)){
+                        const shared=new source.constructor({vertexColors:true});
+                        shared.userData.driverSharedMaterial=true;
+                        this.cache.mat.set(key,shared);
+                    }
+                    material=this.cache.mat.get(key);
+                }
+                b={material,pos:[],nor:[],uv:[],colors:[],idx:[],base:0};
+                buckets.set(key,b);
+            }
             const mat=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld);
             const nmat=new THREE.Matrix3().getNormalMatrix(mat);
             const P=geo.attributes.position,N=geo.attributes.normal,U=geo.attributes.uv;
             const v=new THREE.Vector3();
             for(let i=0;i<P.count;i++){
                 v.fromBufferAttribute(P,i).applyMatrix4(mat);b.pos.push(v.x,v.y,v.z);
+                if(solid){
+                    const shade=source.isMeshBasicMaterial?1:.72+.28*Math.min(1,Math.max(0,v.y/2));
+                    const c=source.color;
+                    b.colors.push(Math.round(c.r*shade*255),Math.round(c.g*shade*255),Math.round(c.b*shade*255));
+                }
                 if(N){v.fromBufferAttribute(N,i).applyMatrix3(nmat).normalize();b.nor.push(v.x,v.y,v.z);}else b.nor.push(0,1,0);
-                if(U)b.uv.push(U.getX(i),U.getY(i));else b.uv.push(0,0);
+                if(!solid&&U)b.uv.push(U.getX(i),U.getY(i));
             }
             if(geo.index){for(let i=0;i<geo.index.count;i++)b.idx.push(geo.index.getX(i)+b.base);}
             else for(let i=0;i<P.count;i++)b.idx.push(i+b.base);
@@ -168,7 +189,8 @@ class DriverPlaceBuildingsR94 {
             const geo=new THREE.BufferGeometry();
             geo.setAttribute('position',new THREE.Float32BufferAttribute(b.pos,3));
             geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.nor,3));
-            geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
+            if(b.uv.length)geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
+            if(b.colors.length)geo.setAttribute('color',new THREE.Uint8BufferAttribute(b.colors,3,true));
             geo.setIndex(b.idx);
             const mesh=new THREE.Mesh(geo,b.material);
             mesh.userData.r94Merged=true;
@@ -206,7 +228,10 @@ class DriverPlaceBuildingsR94 {
     }
     static windowPane(out,x,y,w,h,lit=true){
         out.add(w+.2,h+.2,.1,x,y,.06,0x1e293b);
-        out.add(w,h,.08,x,y,.12,lit?0xfde68a:0x7dd3fc,{basic:lit});
+        out.add(w,h,.08,x,y,.12,lit?0xffd797:0x7dd3fc,{basic:lit});
+        out.add(.065,h,.055,x,y,.19,0x344054);
+        out.add(w,.065,.055,x,y+h*.22,.19,0x344054);
+        out.add(w+.34,.12,.34,x,y-h*.5-.08,.18,0x8997a5);
     }
     static pump(out,x,z){
         out.add(.9,1.6,.7,x,.8,z,0xdc2626);

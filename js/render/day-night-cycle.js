@@ -49,6 +49,8 @@ class DriverDayNightCycle {
         game.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
         game.renderer.shadowMap.enabled=true;
 
+        if(typeof DriverAtmosphere!=='undefined')
+            this.atmosphere=new DriverAtmosphere(game,this.sky);
         this.sunSprite=this.createDisc('sun');
         this.moonSprite=this.createDisc('moon');
         game.scene.add(this.sunSprite,this.moonSprite);
@@ -143,6 +145,9 @@ class DriverDayNightCycle {
             DriverChicagoNightLights.update(game.city,
                 Math.max(streetDark,this.rain?.42:0),force);
         }
+        if(typeof DriverBuildingFacadeR92!=='undefined')
+            DriverBuildingFacadeR92.night.value=Math.max(this.rain?.3:0,
+                1-DriverDayNightCycle.smooth(-.10,.24,height));
         game.scene.background.copy(this.sky);
         if(game.scene.fog?.color)game.scene.fog.color.copy(this.sky);
 
@@ -151,6 +156,7 @@ class DriverDayNightCycle {
         const sunZ=-.28+Math.cos(angle)*.32;
         const len=Math.hypot(sunX,sunY,sunZ)||1;
         const dx=sunX/len,dy=sunY/len,dz=sunZ/len;
+        this.atmosphere?.update(this.time,daylight,height,this.rain,dx,dy,dz);
         const focus=typeof game.getPlayerPosition==='function'?
             game.getPlayerPosition():null;
         const fx=Number.isFinite(focus?.x)?focus.x:0;

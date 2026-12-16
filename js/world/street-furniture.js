@@ -19,9 +19,42 @@ class DriverStreetFurniture {
         if(prop.baseMesh)prop.baseMesh.instanceMatrix.needsUpdate=true;
         if(typeof DriverChicagoNightLights!=='undefined')
             DriverChicagoNightLights.hidePole(prop);
+        for(const slot of prop.signSlots||[])DriverSectorInstances.hide(slot);
         prop.hidden=true;
         return true;
     }
+    // Uma textura opaca por cidade. Aproveitar os postes existentes evita
+    // colunas sobrepostas e dispensa o carregamento do modelo remoto.
+    static stopSigns(city, poles) {
+        const selected=poles.filter(p=>Math.abs(p.z-16)===80 && (p.x-16)%80===0);
+        if(!selected.length)return;
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=128;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#fff6e4';
+        ctx.fillRect(0,0,128,128);
+        ctx.beginPath();
+        for(let i=0;i<8;i++){
+            const a=(i+.5)*Math.PI/4;
+            ctx.lineTo(64+58*Math.cos(a),64+58*Math.sin(a));
+        }
+        ctx.closePath();
+        ctx.fillStyle='#b31e20';
+        ctx.fill();
+        ctx.fillStyle='#fff6e4';
+        ctx.font='bold 34px sans-serif';
+        ctx.textAlign='center';
+        ctx.textBaseline='middle';
+        ctx.fillText(['rio','havana'].includes(city.preset.id)?'PARE':'STOP',64,65,96);
+        const mesh=new THREE.InstancedMesh(new THREE.CircleGeometry(.73,8,Math.PI/8),
+            new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas)}),selected.length);
+        mesh.name='driver-stop-signs';
+        const matrix=new THREE.Matrix4();
+        selected.forEach((p,i)=>mesh.setMatrixAt(i,matrix.makeTranslation(p.x,2.86,p.z+.17)));
+        const {slots}=DriverSectorInstances.add(city.cityGroup,mesh,240);
+        if(slots)selected.forEach((p,i)=>p.signSlots.push(slots[i]));
+    }
+
     static build(city, collectCrosswalks=false) {
         const positions = [];
         const crosswalks = [];
@@ -116,17 +149,21 @@ class DriverStreetFurniture {
             city.streetLampBulb=bulb;
         }
         // Cada parte do poste usa o mesmo índice local dentro do setor.
+        const poles=[];
         if(Array.isArray(city.destructibleProps))positions.forEach(([x,z],index)=>{
             const pieces=hardwareSlots?{
                 poleMesh:hardwareSlots[index].mesh,lampMesh:lampSlots[index].mesh,
                 armMesh:null,baseMesh:null
             }:{poleMesh:pole,lampMesh:bulb,armMesh:arm,baseMesh:base};
-            city.destructibleProps.push({
-                type:'pole',x,z,hit:false,shattered:false,
+            const prop={
+                type:'pole',x,z,hit:false,shattered:false,signSlots:[],
                 nightIndex:index,instanceIndex:hardwareSlots?.[index].index??index,
                 ...pieces,mesh:null
-            });
+            };
+            poles.push(prop);
+            city.destructibleProps.push(prop);
         });
+        if(hardwareSlots)this.stopSigns(city,poles);
 
         // Placas regionais abaixo das luminárias, espaçadas para não
         // poluir visualmente o mapa. Sem colisões ou luzes dinâmicas.
@@ -160,8 +197,10 @@ class DriverStreetFurniture {
                 mesh.frustumCulled=false;
                 mesh.castShadow=false;
                 mesh.name='street-signs-'+city.preset.id;
-                if(typeof DriverSectorInstances!=='undefined')DriverSectorInstances.add(city.cityGroup,mesh,240);
-                else city.cityGroup.add(mesh);
+                if(typeof DriverSectorInstances!=='undefined'){
+                    const {slots}=DriverSectorInstances.add(city.cityGroup,mesh,240);
+                    slots?.forEach((slot,i)=>poles[i*4]?.signSlots.push(slot));
+                }else city.cityGroup.add(mesh);
             }
         }
 

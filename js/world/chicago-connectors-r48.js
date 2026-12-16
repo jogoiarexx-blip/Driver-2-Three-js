@@ -112,7 +112,7 @@ class DriverChicagoConnectorsR48 {
         group.userData.proceduralApproximation=true;
         group.userData.originalPS1PlacementCertified=false;
         const roadMaterial=new THREE.MeshLambertMaterial({color:0x3b4146});
-        const curbMaterial=new THREE.MeshLambertMaterial({color:0x8b9292});
+        const curbMaterial=city.sidewalkMaterial||new THREE.MeshLambertMaterial({color:0x8b9292});
         const paintMaterial=new THREE.MeshBasicMaterial({color:0xc7b982});
         const zebraMaterial=new THREE.MeshBasicMaterial({color:0xd5d4c8});
         for(const street of this.streets()){

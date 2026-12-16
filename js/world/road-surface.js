@@ -73,6 +73,17 @@ class DriverRoadSurface {
             map:texture,side:THREE.DoubleSide,
             polygonOffset:true,polygonOffsetFactor:-1
         });
+        // Gradiente transversal nas pistas. Usar UVs locais mantém a mesma
+        // largura aparente inclusive nos trechos rotacionados e no WebP.
+        material.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+                `#include <map_fragment>
+                 vec2 edge = abs(vUv * 2. - 1.);
+                 float blend = 1. - smoothstep(.72, 1., edge.y);
+                 float gutter = smoothstep(.76, 1., edge.x);
+                 float wear = 1. - smoothstep(.0, .12, abs(abs(edge.x - .47) - .105));
+                 diffuseColor.rgb *= vec3(.91,.94,.98) * (1. - blend * (.29*gutter + .105*wear));`);
+        };
         if(typeof DriverCityTextures!=='undefined')DriverCityTextures.watch(city,material,'asphalt-'+city.preset.id);
         const mesh=new THREE.InstancedMesh(geometry,material,tiles.length);
         const dummy=new THREE.Object3D();

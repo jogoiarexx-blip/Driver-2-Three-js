@@ -5,6 +5,7 @@
  * telhado. Texturas e materiais são compartilhados (cache por estilo/cor).
  */
 class DriverBuildingFacadeR92 {
+    static night={value:0};
     static TILE_W=3.6;
     static TILE_H=3.8;
     static STYLES={
@@ -13,7 +14,7 @@ class DriverBuildingFacadeR92 {
         brick:{wall:'#e8d9cf',glass:['#26303a','#303d48'],lit:'#f1cf86',frame:'#f6efe6',bayRatio:.46,floorRatio:.56},
         stone:{wall:'#efe9db',glass:['#2b3640','#37444f'],lit:'#f0d28a',frame:'#fff8ea',bayRatio:.38,floorRatio:.60}
     };
-    static cache={tex:new Map(),mat:new Map(),roof:new Map(),geo:new Map()};
+    static cache={tex:new Map(),mat:new Map(),geo:new Map()};
 
     /** Pura (testável): escala o atributo UV de uma BoxGeometry(w,h,d). */
     static scaleBoxUV(uv,w,h,d,tw=this.TILE_W,th=this.TILE_H){
@@ -43,6 +44,13 @@ class DriverBuildingFacadeR92 {
         const x=c.getContext('2d');
         // Dois vãos por textura (um escuro, um aceso) quebram a repetição.
         x.fillStyle=st.wall;x.fillRect(0,0,256,128);
+        if(style==='brick'){
+            x.fillStyle='rgba(88,44,26,.12)';
+            for(let row=0;row<16;row++){
+                x.fillRect(0,row*8,256,1);
+                for(let col=0;col<8;col++)x.fillRect(col*32+(row%2)*16,row*8,1,8);
+            }
+        }
         for(let bay=0;bay<2;bay++){
             const ox=bay*128,ww=128*st.bayRatio,wh=128*st.floorRatio;
             const wx=ox+(128-ww)/2,wy=128*(1-st.floorRatio)/2-3;
@@ -52,6 +60,17 @@ class DriverBuildingFacadeR92 {
             g.addColorStop(0,lit?st.lit:st.glass[1]);
             g.addColorStop(1,lit?'#caa862':st.glass[0]);
             x.fillStyle=g;x.fillRect(wx,wy,ww,wh);
+            // A máscara de luz usa o alfa da própria janela, sem outro mapa.
+            if(lit){
+                x.globalCompositeOperation='destination-out';
+                x.fillStyle='rgba(0,0,0,.65)';
+                x.fillRect(wx,wy,ww,wh);
+                x.globalCompositeOperation='source-over';
+            }
+            x.fillStyle='rgba(12,22,32,.36)';
+            x.fillRect(wx,wy,ww,5);
+            x.fillRect(wx,wy,3,wh);
+            x.fillRect(wx,wy+wh*.32,ww,2);
             if(style==='curtain'||style==='office'){
                 x.fillStyle='rgba(255,255,255,.35)';  // montante central
                 x.fillRect(wx+ww/2-1,wy,2,wh);
@@ -60,7 +79,16 @@ class DriverBuildingFacadeR92 {
             x.fillRect(wx-3,wy+wh+3,ww+6,4);
         }
         x.fillStyle='rgba(0,0,0,.12)';x.fillRect(0,126,256,2); // junta de laje
-        const t=new THREE.CanvasTexture(c);
+        // Amostra neutra para teto/base no mesmo lote das paredes.
+        x.fillStyle=st.wall;x.fillRect(4,4,8,8);
+        // Andares alternados evitam colunas idênticas de luzes.
+        const paired=document.createElement('canvas');
+        paired.width=paired.height=256;
+        const rows=paired.getContext('2d');
+        rows.drawImage(c,0,128);
+        rows.drawImage(c,-128,0);
+        rows.drawImage(c,128,0);
+        const t=new THREE.CanvasTexture(paired);
         t.wrapS=t.wrapT=THREE.RepeatWrapping;
         if(THREE.sRGBEncoding)t.encoding=THREE.sRGBEncoding;
         t.anisotropy=4;
@@ -74,10 +102,15 @@ class DriverBuildingFacadeR92 {
         const c=new THREE.Color(tint);
         // Texturas são claras: multiplicar pela cor original preserva o tom do prédio.
         c.offsetHSL(0,0,.14);
-        const side=new THREE.MeshLambertMaterial({color:c,map});
-        const roof=this.cache.roof.get(tint)||new THREE.MeshLambertMaterial({color:new THREE.Color(tint).multiplyScalar(.75)});
-        this.cache.roof.set(tint,roof);
-        const set={side,roof};
+        const side=new THREE.MeshLambertMaterial({color:c,map,vertexColors:true});
+        side.onBeforeCompile=shader=>{
+            shader.uniforms.driverNight=this.night;
+            shader.fragmentShader='uniform float driverNight;\n'+shader.fragmentShader.replace(
+                '#include <map_fragment>',`#include <map_fragment>
+                totalEmissiveRadiance += vec3(.86,.57,.28) * driverNight * (1. - diffuseColor.a);
+                diffuseColor.a = 1.;`);
+        };
+        const set={side};
         this.cache.mat.set(key,set);
         return set;
     }
@@ -187,20 +220,24 @@ class DriverBuildingFacadeR92 {
         const set=this.materials(style,tint);
         if(!set.side.map)return false;
         const uv=mesh.geometry.attributes.uv;
-        this.scaleBoxUV(uv.array,w,h,d);
-        uv.needsUpdate=true;
-        // R97: BoxGeometry tem 6 grupos (6 draw calls por prédio). Reordena os índices
-        // para [laterais x4 | telhado/base x2] e deixa só 2 grupos (2 draw calls).
         const g=mesh.geometry;
-        if(g.index&&g.index.count===36&&!g.userData.r97Grouped){
-            const src=g.index.array,dst=new src.constructor(36);
-            const order=[0,1,4,5,2,3];                       // px,nx,pz,nz,py,ny
-            order.forEach((f,i)=>{for(let k=0;k<6;k++)dst[i*6+k]=src[f*6+k];});
-            src.set(dst);g.index.needsUpdate=true;
-            g.clearGroups();g.addGroup(0,24,0);g.addGroup(24,12,1);
-            g.userData.r97Grouped=true;
-            mesh.material=[set.side,set.roof];
-        }else mesh.material=[set.side,set.side,set.roof,set.roof,set.side,set.side];
+        if(!g.userData.driverFacadeUV){
+            // Um número inteiro de andares evita cortar janelas na cornija.
+            this.scaleBoxUV(uv.array,w,h,d,this.TILE_W,2*h/Math.max(1,Math.round(h/this.TILE_H)));
+            const tones=new Uint8Array(uv.count*3);
+            for(let i=0;i<uv.count;i++){
+                const cap=i>=8&&i<16;
+                if(cap)uv.setXY(i,8/256,1-8/256);
+                const tone=cap?135:g.attributes.position.getY(i)>0?255:193;
+                tones.fill(tone,i*3,i*3+3);
+            }
+            uv.needsUpdate=true;
+            g.setAttribute('color',new THREE.Uint8BufferAttribute(tones,3,true));
+            g.clearGroups();
+            g.addGroup(0,g.index.count,0);
+            g.userData.driverFacadeUV=true;
+        }
+        mesh.material=[set.side];
         if(opts.crown!==false)this.crown(mesh,w,h,d,opts.seed||0,opts.batchCrown);
         mesh.userData.facadeR92=style;
         return true;

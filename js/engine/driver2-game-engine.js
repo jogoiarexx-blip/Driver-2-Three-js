@@ -107,6 +107,8 @@
                 this.witnessCloseTime=0;
                 this.tanner = new TannerController(this.scene);
                 this.pedManager = new PedestrianAndRoadblockManager(this.scene);
+                // Three atualiza as matrizes antes deste evento, inclusive em replay e cinemáticas.
+                this.scene.onBeforeRender=(_renderer,_scene,camera)=>this.pedManager.cullCrowd(camera);
                 this.roadblockDirector = new PoliceRoadblockDirector();
                 this.pedManager.spawnCityPedestrians(this.city,{x:0,z:-20});
 

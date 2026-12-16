@@ -37,6 +37,7 @@ class DriverCityAtlas {
         const count = parts.length * position.count;
         const vertices = new Float32Array(count * 3), normals = new Float32Array(count * 3);
         const uvs = new Float32Array(count * 2);
+        const shading = material.vertexColors ? new Uint8Array(count * 3) : null;
         const Indices = count > 65535 ? Uint32Array : Uint16Array;
         const indices = new Indices(parts.length * model.index.count);
         for (const [index, p] of parts.entries()) {
@@ -46,6 +47,11 @@ class DriverCityAtlas {
                 vertices[row * 3] = p.x + position.getX(i) * p.w;
                 vertices[row * 3 + 1] = p.y + position.getY(i) * p.h;
                 vertices[row * 3 + 2] = p.z + position.getZ(i) * p.d;
+                if (shading) {
+                    // Suaviza a luz indireta junto à rua sem uma passada de SSAO.
+                    const tone = normal.getY(i) > 0 ? 211 : position.getY(i) > 0 ? 255 : 195;
+                    shading.fill(tone, row * 3, row * 3 + 3);
+                }
                 normals[row * 3] = normal.getX(i);
                 normals[row * 3 + 1] = normal.getY(i);
                 normals[row * 3 + 2] = normal.getZ(i);
@@ -59,6 +65,7 @@ class DriverCityAtlas {
         geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
         geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
         geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        if (shading) geometry.setAttribute('color', new THREE.BufferAttribute(shading, 3, true));
         geometry.setIndex(new THREE.BufferAttribute(indices, 1));
         geometry.computeBoundingSphere();
         const mesh = new THREE.Mesh(geometry, material);
@@ -75,7 +82,7 @@ class DriverCityAtlas {
                 PS1TextureFactory.createBuildingTexture(wall, win, city.preset.id, i).image);
             city.districtFacadeAtlas = this.create(images);
             city.districtTextureCache.set(key, city.districtFacadeAtlas.texture);
-            const material = new THREE.MeshLambertMaterial({ map: city.districtFacadeAtlas.texture });
+            const material = new THREE.MeshLambertMaterial({ map: city.districtFacadeAtlas.texture, vertexColors:true });
             city.districtMaterialCache.set(key, material);
             if (city.preset.id === 'chicago' && typeof DriverCityTextures !== 'undefined')
                 DriverCityTextures.watch(city, material, 'facades-chicago');

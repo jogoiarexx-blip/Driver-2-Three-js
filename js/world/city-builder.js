@@ -27,7 +27,6 @@
                 this.signalClock = 0;
                 this.lastSignalPhase = -1;
                 this.signalBulbs = [];
-                this.streetAssetCache = new Map();
                 this.buildSequence = 0;
                 this.safeHouseZone = {x:-120,z:-101,radius:5.5};
                 this.garageParking={x:-129,z:-94,heading:0};
@@ -144,6 +143,7 @@
                 this.districtFacadeAtlas=null;
                 this.districtShopAtlas=null;
                 this.driverSurfaceState=null;
+                this.sidewalkMaterial=null;
                 this.lodStats=null;
                 this.lodSeconds=0;
                 this.roadAudit=null;
@@ -283,7 +283,6 @@
                 if(this.preset.id==='chicago'&&typeof DriverChicagoNightLights!=='undefined')
                     DriverChicagoNightLights.installStreets(this);
                 this.buildTrafficLights();
-                this.decorateStreetsWithCC0();
                 yield 'Asfalto, ruas, sinalização e semáforos';
 
                 // 2. Canal Central (Rio Chicago / Baía de Havana / Canal da Orla do Rio)
@@ -380,6 +379,7 @@
                     color:chicagoPavement?0xffffff:sidewalkColor,
                     ...(chicagoPavement?{map:chicagoPavement}:{})
                 });
+                this.sidewalkMaterial=sidewalkMat;
                 if(chicagoPavement&&typeof DriverCityTextures!=='undefined')
                     DriverCityTextures.watch(this,sidewalkMat,'sidewalk-chicago');
                 const sidewalkPositions=[];
@@ -938,46 +938,6 @@
                 stripes.instanceMatrix.needsUpdate = true;
                 stripes.frustumCulled = false;
                 this.cityGroup.add(stripes);
-            }
-
-            // 50 semáforos em 25 cruzamentos; apenas 5 lotes instanciados.
-            // Dez placas CC0 da Kenney City Kit (Roads); sem dependência para a física.
-            decorateStreetsWithCC0() {
-                if (!THREE.GLTFLoader) return;
-                const name = 'road-sign-stop.glb';
-                if (!this.streetAssetCache.has(name)) {
-                    const uri = 'https://cdn.jsdelivr.net/gh/Hidencod/tge-assets@7be9b573bc74f32ed766b44b3f46550d02ca83b5/packs/city-kit-roads/' + name;
-                    this.streetAssetCache.set(name, new Promise(resolve => {
-                        new THREE.GLTFLoader().load(uri,
-                            gltf => resolve(gltf.scene), undefined,
-                            () => resolve(null));
-                    }));
-                }
-                const generation = this.buildSequence;
-                this.streetAssetCache.get(name).then(original => {
-                    if (!original || generation !== this.buildSequence) return;
-                    for (let x = -320; x <= 320; x += 80) {
-                        for (const z of [-80, 80]) {
-                            const clone = original.clone(true);
-                            const box = new THREE.Box3().setFromObject(clone);
-                            const size = box.getSize(new THREE.Vector3());
-                            const scale = 3 / Math.max(0.01, size.x, size.y, size.z);
-                            clone.scale.setScalar(scale);
-                            clone.position.set(
-                                x + 16 - (box.min.x + box.max.x) * 0.5 * scale,
-                                0.12 - box.min.y * scale,
-                                z + 16 - (box.min.z + box.max.z) * 0.5 * scale
-                            );
-                            clone.traverse(obj => {
-                                if (obj.isMesh) {
-                                    obj.userData.cc0SharedAsset = true;
-                                    obj.castShadow = false;
-                                }
-                            });
-                            this.cityGroup.add(clone);
-                        }
-                    }
-                });
             }
 
             buildTrafficLights() {

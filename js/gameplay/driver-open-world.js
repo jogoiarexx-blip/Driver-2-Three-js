@@ -814,7 +814,8 @@ class DriverOpenWorld {
             const hex=Number(arg);
             r=e.debit(Math.round(150*this.discount()),'Pintura','service');
             if(r.ok){car.color=hex;car.setPaintColor?.(hex);
-                if(car._lodProxy){car.root.remove(car._lodProxy);car._lodProxy=null;}}
+                if(car._lodProxy&&typeof DriverGraphicsQuality!=='undefined')
+                    DriverGraphicsQuality.proxyFor(car);}
             break;}
         case 'upgrade':{
             const k=String(arg);

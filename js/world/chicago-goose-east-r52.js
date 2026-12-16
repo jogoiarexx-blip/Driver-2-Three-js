@@ -88,7 +88,7 @@ class DriverChicagoGooseEastR52 {
         group.name='chicago-r52-goose-east-bank';
         group.userData.originalPS1Certified=false;
         const roadMat=new THREE.MeshLambertMaterial({color:0x41474b});
-        const concrete=new THREE.MeshLambertMaterial({color:0x8a9090});
+        const concrete=city.sidewalkMaterial||new THREE.MeshLambertMaterial({color:0x8a9090});
         const paint=new THREE.MeshBasicMaterial({color:0xbab39b});
         const zebra=new THREE.MeshBasicMaterial({color:0xd4d1c4});
         for(const street of this.streets()){

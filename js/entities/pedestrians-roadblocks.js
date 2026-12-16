@@ -23,6 +23,23 @@
                 this.scene.add(this.group);
             }
 
+            // O r128 usa o volume da pose inicial de cada SkinnedMesh. Testar
+            // um único volume conservador por personagem evita cortar membros.
+            cullCrowd(camera) {
+                const frustum=this.viewFrustum ||= new THREE.Frustum();
+                const matrix=this.viewProjection ||= new THREE.Matrix4();
+                const sphere=this.viewBounds ||= new THREE.Sphere();
+                matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+                frustum.setFromProjectionMatrix(matrix);
+                for(const ped of this.pedestrians){
+                    if(!ped.viewGate)continue;
+                    sphere.center.setFromMatrixPosition(ped.mesh.matrixWorld);
+                    sphere.center.y+=1;
+                    sphere.radius=3.5;
+                    ped.viewGate.visible=frustum.intersectsSphere(sphere);
+                }
+            }
+
             spawnCityPedestrians(city=null,focus={x:0,z:-20}) {
                 // Uma única frota de 28 personagens e sem animações
                 // exigindo esqueleto/CPU em personagens distantes.
@@ -64,9 +81,13 @@
                     // Ficar vazio durante carregamento é intencional.
                     const surface=city?.getSidewalkHeightAt?.(x,z) ?? .35;
                     pedGroup.position.set(x,surface,z);
-                    this.group.add(pedGroup);
+                    // A lógica usa mesh.visible para distância, voz e animação.
+                    // O pai controla somente o desenho dos GLBs no campo de visão.
+                    const viewGate=new THREE.Group();
+                    viewGate.add(pedGroup);
+                    this.group.add(viewGate);
                     this.pedestrians.push({
-                        mesh:pedGroup,x,z,route,block,nextCorner:(edge+1)%4,
+                        mesh:pedGroup,viewGate,x,z,route,block,nextCorner:(edge+1)%4,
                         // A vaga visual de cada cão é preservada ao reiniciar
                         // a cidade ou missão; nenhum NPC extra é criado.
                         preferredSpecies:i>=7&&i<=9?'dog':null,
