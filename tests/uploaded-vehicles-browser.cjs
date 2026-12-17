@@ -68,10 +68,20 @@ const DIR='qa-artifacts';fs.mkdirSync(DIR,{recursive:true});
     await page.evaluate(id=>{const g=window.DriverGame,v=g.vehicles.find(v=>v.uploadedModel===id);for(const other of g.vehicles)other.root.visible=other===v;g.camera.position.set(v.x+8,4.5,v.z+9);g.camera.lookAt(v.x,1,v.z);g.renderer.render(g.scene,g.camera);},id);
     await page.screenshot({path:`${DIR}/uploaded-${id}-${city}-${reports.length}.png`});
    }
+   // M/GLB LOCAL is now a retry action, not an on/off toggle. Retrying must
+   // preserve already mounted GLBs and avoid downloading cached models again.
    await page.evaluate(()=>{const g=window.DriverGame;for(const v of g.vehicles)v.root.visible=true;g.freeVehicleAssets.toggle();});
-   assert(await page.evaluate(ids=>window.DriverGame.vehicles.filter(v=>ids.includes(v.uploadedModel)).every(v=>!v._uploadedCustomModel),verifyIds));
+   assert(await page.evaluate(ids=>{
+    const g=window.DriverGame;
+    return g.freeVehicleAssets.enabled &&
+      g.vehicles.filter(v=>ids.includes(v.uploadedModel))
+       .every(v=>v._uploadedCustomModel===v.uploadedModel && v._userCustomModel);
+   },verifyIds),'Retry must retain already-mounted GLBs');
    await page.evaluate(()=>window.DriverGame.freeVehicleAssets.toggle());
-   await page.waitForFunction(ids=>window.DriverGame.vehicles.filter(v=>ids.includes(v.uploadedModel)).every(v=>v._uploadedCustomModel===v.uploadedModel),verifyIds);
+   assert(await page.evaluate(ids=>window.DriverGame.vehicles
+     .filter(v=>ids.includes(v.uploadedModel))
+     .every(v=>v._uploadedCustomModel===v.uploadedModel),verifyIds),
+     'Repeated retry must not discard mounted GLBs');
   }
   assert.equal(requests.length,verifyIds.length+1,'Cada modelo da frota e o barco são solicitados uma vez durante as trocas de mapa');assert.equal(new Set(requests).size,requests.length);assert.equal(errors.length,0,errors.join('\n'));
   fs.writeFileSync(`${DIR}/uploaded-vehicles-report.json`,JSON.stringify({status:'PASS',reports,requests,errors},null,2));console.log(JSON.stringify({status:'PASS',reports,downloads:requests.length}));
