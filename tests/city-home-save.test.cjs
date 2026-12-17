@@ -408,3 +408,33 @@ test('HUD orienta salvar perto da mesa, sair perto da porta',()=>{
   Engine.prototype.updateInteriorHUD.call(data);
   assert.match(elements['interaction-prompt'].textContent,/SAIR/);
 });
+
+test('CP100: 48 veículos com empresas em ordem inversa e V8 tardio',()=>{
+  const g=mockGame(),save=new Save(storage());
+  const base=()=>Array.from({length:42},playerVehicle);
+  const company=i=>({...playerVehicle(),_companyPlace:'company-'+i,damage:i+10});
+  const companies=[0,1,2,3,4].map(company);
+  g.vehicles=[...base(),{...playerVehicle(),isWrigleySecret:true,damage:33},...companies];
+  g.playerCar=companies[1];
+  assert(save.write(save.capture(g)));
+  g.startMission=()=>{g.vehicles=base();};
+  g.openWorld={ensureCompanyFleet(){
+    for(let i=4;i>=0;i--)g.vehicles.push({...company(i),damage:0});
+  }};
+  assert(save.restore(g,save.read()));
+  assert.equal(g.playerCar._companyPlace,'company-1');
+  assert.equal(g.playerCar.damage,11);
+  const late={...playerVehicle(),isWrigleySecret:true};
+  g.vehicles.push(late);
+  assert(Save.restoreDeferredVehicle(g,late));
+  assert.equal(late.damage,33);
+  assert.equal(g.vehicles.length,48);
+  assert.equal(g._pendingVehicleRestore,null);
+  for(let i=0;i<5;i++)assert.equal(g.vehicles[46-i].damage,10+i);
+  g.playerCar=late;
+  assert(save.restore(g,save.capture(g)));
+  const v8={...playerVehicle(),isWrigleySecret:true};
+  g.vehicles.push(v8);
+  assert(Save.restoreDeferredVehicle(g,v8));
+  assert.equal(g.playerCar,v8);
+});

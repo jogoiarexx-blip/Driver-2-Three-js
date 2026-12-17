@@ -358,6 +358,7 @@ class DriverOpenWorld {
                 g.vehicles.push(v);
             }catch(_){}
         }
+        this.companyFleetRoot=g.vehicles[0];
         g.freeVehicleAssets?.decorateFleet?.();
     }
     // ------------------------------------------------------------------
@@ -541,11 +542,19 @@ class DriverOpenWorld {
         const t=g.tanner?.group?.position;
         return t?{x:t.x,z:t.z}:{x:0,z:0};
     }
+    ensureCompanyFleet(){
+        const g=this.game;
+        if(!g.city?.ready||!g.vehicles?.length)return;
+        // startMission recria o primeiro carro mesmo quando a cidade permanece.
+        if(this.cityKey!==g.currentCityKey||
+            (g.city.cityGroup&&this.cityGroup!==g.city.cityGroup))this.rebuildCity();
+        else if(this.companyFleetRoot!==g.vehicles[0])this.spawnCompanyVehicles();
+        this.companyFleetRoot=g.vehicles[0];
+    }
     update(dt){
         const g=this.game;
         if(!g.city?.ready)return;
-        if(this.cityKey!==g.currentCityKey||
-            (g.city.cityGroup&&this.cityGroup!==g.city.cityGroup))this.rebuildCity();
+        this.ensureCompanyFleet();
         this.economy.tickIncome(dt,DriverOpenWorld.propertyCatalog());
         this.updateFuel();
         this.updateJob(dt);

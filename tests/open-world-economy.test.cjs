@@ -202,3 +202,24 @@ test('motor e HTML carregam os novos módulos e mantêm saves antigos',()=>{
     // A economia usa chave própria: o save da casa continua com o mesmo formato.
     assert(!read('js/gameplay/home-save.js').includes('economy'));
 });
+
+test('CP100: reconstruir empresas só uma vez por frota e cidade',()=>{
+    const game={currentCityKey:'chicago',city:{ready:true,cityGroup:{}},vehicles:[{}]};
+    const world=Object.create(OpenWorld.prototype);
+    let builds=0,spawns=0;
+    Object.assign(world,{game,rebuildCity(){
+        builds++;this.cityKey=game.currentCityKey;this.cityGroup=game.city.cityGroup;
+        this.spawnCompanyVehicles();
+    },spawnCompanyVehicles(){spawns++;}});
+    world.ensureCompanyFleet();
+    world.ensureCompanyFleet();
+    game.vehicles=[{}];
+    world.ensureCompanyFleet();
+    world.ensureCompanyFleet();
+    assert.equal(builds,1);
+    assert.equal(spawns,2);
+    game.city.cityGroup={};
+    world.ensureCompanyFleet();
+    assert.equal(builds,2);
+    assert.equal(spawns,3);
+});
