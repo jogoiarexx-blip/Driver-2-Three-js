@@ -449,6 +449,21 @@ async function waitForTannerTravel(page,start,label){
       // dirigindo nos quatro mapas e certificar a geometria de ruas.
       const roadVisual=await page.evaluate(()=>{
         const g=window.DriverGame,c=g.city,s=c.roadSurfaceStats;
+        // A contagem global em userData é copiada para cada setor.
+        // Contar as instâncias reais evita multiplicá-la pelo número de setores.
+        let stripes=0;
+        const matrix=new THREE.Matrix4();
+        c.cityGroup.traverse(o=>{
+          if(!o.isInstancedMesh)return;
+          if(o.name==='road-crosswalk-zebra')stripes+=o.count;
+          if(o.name!=='driver2-road-paint')return;
+          for(let i=0;i<o.count;i++){
+            o.getMatrixAt(i,matrix);
+            const e=matrix.elements;
+            if(Math.abs(Math.hypot(e[0],e[1],e[2])-.95)<.001 &&
+               Math.abs(Math.hypot(e[8],e[9],e[10])-2.65)<.001)stripes++;
+          }
+        });
         return {regions:s?.regions||0,
           removedWetTiles:s?.removedWetTiles||0,
           intersections:s?.intersectionCount||0,
@@ -458,8 +473,7 @@ async function waitForTannerTravel(page,start,label){
             o.name==='driver2-road-asphalt-'+c.preset.id),
           curbs:c.cityGroup.children.some(o=>
             o.name==='driver2-stone-curbs-'+c.preset.id),
-          zebra:c.cityGroup.children.some(o=>
-            o.name==='road-crosswalk-zebra'&&o.count>1000)};
+          stripes,zebra:stripes>1000};
       });
       assert.equal(roadVisual.regions+roadVisual.removedWetTiles,261,
         'Pistas faltando sem justificativa de inundação em '+city);
