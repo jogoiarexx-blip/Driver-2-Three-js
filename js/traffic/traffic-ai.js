@@ -219,7 +219,9 @@ class DriverTrafficAI {
             const z=route.sign>0?
                 DriverChicagoGooseIslandStreet.NORTH_Z:
                 DriverChicagoGooseIslandStreet.SOUTH_Z;
-            const preferred=playerPos&&wanted?
+            // O corredor norte auditado sai a leste, em z=236.
+            const northExit=route.sign>0 && this.city.chicagoGooseIslandStreet?.accessReady;
+            const preferred=northExit?1:playerPos&&wanted?
                 (playerPos.x>DriverChicagoGooseIslandStreet.AXIS_X?1:-1):
                 (Math.random()<.5?1:-1);
             for(const sign of [preferred,-preferred]){
@@ -227,7 +229,7 @@ class DriverTrafficAI {
                 const target=this.positionInLane('x',sign,z,endpoint);
                 if(typeof DriverRoadGeometry!=='undefined' &&
                     !DriverRoadGeometry.segmentDrivable(this.city,
-                        car.x,car.z,target.x,target.z))continue;
+                        car.x,car.z,target.x,target.z,1.55))continue;
                 route.axis='x';route.sign=sign;route.road=z;
                 route.target=target;route.isIslandSpine=false;
                 route.islandPhase='complete';
@@ -358,15 +360,17 @@ class DriverTrafficAI {
     }
     slowBlockerAhead(car, vehicles, range=14, filter=null) {
         const fx=Math.sin(car.heading), fz=Math.cos(car.heading);
+        let nearest=null;
         for (const other of vehicles || []) {
             if (other===car || Math.abs((other.y||0)-(car.y||0))>3.2) continue;
             const dx=other.x-car.x, dz=other.z-car.z;
             const forward=dx*fx+dz*fz, side=Math.abs(dx*fz-dz*fx);
-            if (forward>0 && forward<range && side<3.5 && Math.abs(other.speed||0)<2 &&
-                (!filter || filter(other)))
-                return other;
+            if (forward>0 && forward<range && side<3.5){
+                nearest=other;range=forward;
+            }
         }
-        return null;
+        return nearest && Math.abs(nearest.speed||0)<2 &&
+            (!filter || filter(nearest)) ? nearest : null;
     }
     overtakeTarget(car, vehicles, dt, filter=null) {
         const st=car._ovt||(car._ovt={blocked:0,time:0,side:0});
@@ -381,12 +385,16 @@ class DriverTrafficAI {
                 st.time=0;
                 return null;
             }
-            const base=Math.max(0,along)+12;
+            const base=Math.max(0,along)+(filter?7:12);
             return {x:st.ox+fx*base+lx*st.side*4.5, z:st.oz+fz*base+lz*st.side*4.5};
         }
-        const blocker=this.slowBlockerAhead(car,vehicles,14,filter);
+        const blocker=this.slowBlockerAhead(car,vehicles,filter?22:14,filter);
+        if(st.candidate!==blocker){st.blocked=0;st.candidate=blocker;}
         st.blocked=blocker?st.blocked+Math.max(0,dt||0):0;
-        if (st.blocked<1.2) return null;
+        if (st.blocked<(filter ? .45 : 1.2)) return null;
+        const distance=(blocker.x-car.x)*fx+(blocker.z-car.z)*fz;
+        const lead=filter?7:12;
+        const samples=filter?[3,6,9,12,distance,distance+4,distance+9]:[4,9,14];
         // Tenta primeiro o lado do eixo da rua (contramão), não o meio-fio.
         const roadX=Math.round(car.x/80)*80,roadZ=Math.round(car.z/80)*80;
         const alongZ=Math.abs(fz)>=Math.abs(fx);
@@ -394,10 +402,11 @@ class DriverTrafficAI {
         const order=toAxis>=0?[1,-1]:[-1,1];
         for (const side of order) {
             let clear=true;
-            for (const ahead of [4,9,14]) {
-                const x=car.x+fx*ahead+lx*side*4.5, z=car.z+fz*ahead+lz*side*4.5;
-                if (this.city.isWaterAt?.(x,z) || this.city.isPointBlocked?.(x,z,1.3,car.y||0) ||
-                    (vehicles||[]).some(v=>v!==car&&v!==blocker&&Math.hypot(v.x-x,v.z-z)<4)) {
+            for (const ahead of samples) {
+                const offset=side*4.5*Math.min(1,filter?ahead/lead:1);
+                const x=car.x+fx*ahead+lx*offset, z=car.z+fz*ahead+lz*offset;
+                if (this.city.isWaterAt?.(x,z) || this.city.isPointBlocked?.(x,z,filter?1.55:1.3,car.y||0) ||
+                    (vehicles||[]).some(v=>v!==car&&v!==blocker&&Math.abs((v.y||0)-(car.y||0))<=3.2&&Math.hypot(v.x-x,v.z-z)<4)) {
                     clear=false;break;
                 }
             }
@@ -405,10 +414,10 @@ class DriverTrafficAI {
                 // A civilian starts from a stop and can yield during the pass.
                 // Keep its lane offset until it clears the wreck or times out.
                 st.side=side;st.time=filter?7:3;st.blocked=0;
-                st.clearAfter=filter?(blocker.x-car.x)*fx+(blocker.z-car.z)*fz+9:0;
+                st.clearAfter=filter?distance+9:0;
                 st.dir={fx,fz};st.ox=car.x;st.oz=car.z;st.ignore=blocker;
                 st.count=(st.count||0)+1;
-                return {x:car.x+fx*12+lx*side*4.5, z:car.z+fz*12+lz*side*4.5};
+                return {x:car.x+fx*lead+lx*side*4.5, z:car.z+fz*lead+lz*side*4.5};
             }
         }
         return null;
@@ -431,6 +440,7 @@ class DriverTrafficAI {
 
     vehicleAhead(car, vehicles, ignore=null) {
         const dirX = Math.sin(car.heading), dirZ = Math.cos(car.heading);
+        let nearest=Infinity;
         for (const other of vehicles) {
             if (other === car || other === ignore ||
                 Math.abs((other.y||0)-(car.y||0))>3.2) continue;
@@ -439,10 +449,10 @@ class DriverTrafficAI {
             const side = Math.abs(dx * dirZ - dz * dirX);
             const gap = car.bodyStyle === 'bus' || car.bodyStyle === 'truck' ? 9 : 7;
             if (forward > 0 && forward < 18 + Math.abs(car.speed) * 0.3 && side < gap * 0.5) {
-                return forward;
+                nearest=Math.min(nearest,forward);
             }
         }
-        return Infinity;
+        return nearest;
     }
 
     // R10: semáforos reais apenas nos cruzamentos da grade. O destino

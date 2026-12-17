@@ -86,7 +86,7 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
         // passam para o próximo civil.
         const civs=g.vehicles.filter(v=>v!==g.playerCar&&!v.isPolice&&!v.isTarget&&!v.isSecret&&
             !v.scriptedDrive&&v.bodyStyle!=='bus');
-        const res={tries:0,passed:0,stuck:0,inconclusive:0,overtakes:0,bad:0};
+        const res={diagnostics:[],tries:0,passed:0,stuck:0,inconclusive:0,overtakes:0,bad:0};
         g.isPaused=true;
         for(const car of civs){
             if(res.passed>=2||res.tries>=8)break;
@@ -113,12 +113,16 @@ const threeDir=process.env.DRIVER_THREE_DIR||null;
             }
             res.overtakes+=car._ovt?.count||0;
             res[outcome]++;
+            res.diagnostics.push({name:car.name,outcome,wx,wz,x:car.x,z:car.z,
+                speed:car.speed,blocked:car._ovt?.blocked,time:car._ovt?.time,
+                passes:car._ovt?.count,route:g.trafficAI.getRoute(car).target});
             wreck.missionParked=false;wreck.damage=saved.d;wreck.x=saved.x;wreck.z=saved.z;wreck.heading=saved.h;wreck.updateTransform();
         }
         g.isPaused=false;
         return res;
     });
     report.avoid=avoid;
+    console.log('R91 traffic',JSON.stringify(avoid));
     assert(avoid.passed>=1,'civil passou pelo carro acidentado ('+JSON.stringify(avoid)+')');
     assert.equal(avoid.stuck,0,'nenhum civil preso atrás do destroço');
     assert(avoid.overtakes>=1,'passou por ultrapassagem');
