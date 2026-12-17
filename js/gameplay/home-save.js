@@ -59,6 +59,8 @@ class DriverHomeSave {
         return car._companyPlace?'company:'+car._companyPlace:null;
     }
     capture(game) {
+        // Uma missão pode salvar antes do primeiro update da nova frota.
+        game.openWorld?.ensureCompanyFleet?.();
         const t=game.tanner.group.position;
         return {
             version:DriverHomeSave.VERSION,
