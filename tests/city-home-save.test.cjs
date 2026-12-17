@@ -408,3 +408,64 @@ test('HUD orienta salvar perto da mesa, sair perto da porta',()=>{
   Engine.prototype.updateInteriorHUD.call(data);
   assert.match(elements['interaction-prompt'].textContent,/SAIR/);
 });
+
+test('CP100: 48 veículos com empresas em ordem inversa e V8 tardio',()=>{
+  const g=mockGame(),save=new Save(storage());
+  const base=()=>Array.from({length:42},playerVehicle);
+  const company=i=>({...playerVehicle(),_companyPlace:'company-'+i,damage:i+10});
+  const companies=[0,1,2,3,4].map(company);
+  g.vehicles=[...base(),{...playerVehicle(),isWrigleySecret:true,damage:33},...companies];
+  g.playerCar=companies[1];
+  assert(save.write(save.capture(g)));
+  g.startMission=()=>{g.vehicles=base();};
+  g.openWorld={ensureCompanyFleet(){
+    if(g.vehicles.length===42)for(let i=4;i>=0;i--)g.vehicles.push({...company(i),damage:0});
+  }};
+  assert(save.restore(g,save.read()));
+  assert.equal(g.playerCar._companyPlace,'company-1');
+  assert.equal(g.playerCar.damage,11);
+  const late={...playerVehicle(),isWrigleySecret:true};
+  g.vehicles.push(late);
+  assert(Save.restoreDeferredVehicle(g,late));
+  assert.equal(late.damage,33);
+  assert.equal(g.vehicles.length,48);
+  assert.equal(g._pendingVehicleRestore,null);
+  for(let i=0;i<5;i++)assert.equal(g.vehicles[46-i].damage,10+i);
+  g.playerCar=late;
+  assert(save.restore(g,save.capture(g)));
+  const v8={...playerVehicle(),isWrigleySecret:true};
+  g.vehicles.push(v8);
+  assert(Save.restoreDeferredVehicle(g,v8));
+  assert.equal(g.playerCar,v8);
+});
+
+test('CP100: vans de Caine recuperam dano antes do controle voltar ao jogador',()=>{
+  const g=mockGame(),save=new Save(storage());
+  g.missionType='story_caine';
+  g.caineDirector={export:()=>({vansActivated:true}),restore(state){Object.assign(this,state);}};
+  g.activateCaineVans=()=>g.vehicles.push(playerVehicle(),playerVehicle());
+  g.activateCaineVans();
+  g.vehicles[2].damage=51;
+  g.vehicles[3].damage=72;
+  g.playerCar=g.vehicles[3];
+  assert(save.restore(g,save.capture(g)));
+  assert.equal(g.vehicles[2].damage,51);
+  assert.equal(g.playerCar,g.vehicles[3]);
+  assert.equal(g.playerCar.damage,72);
+  assert.equal(g._pendingVehicleRestore,null);
+});
+
+test('CP100: checkpoint no mesmo quadro da missão inclui a frota comercial',()=>{
+  const g=mockGame(),save=new Save(storage());
+  g.currentCityKey='vegas';
+  g.missionType='story_vegas_heist';
+  g.openWorld={ensureCompanyFleet(){
+    if(!g.vehicles.some(v=>v._companyPlace))
+      g.vehicles.push({...playerVehicle(),_companyPlace:'vegas-taxi',damage:17});
+  }};
+  const snap=save.capture(g);
+  assert.equal(snap.vehicles.length,3);
+  assert(save.restore(g,snap));
+  assert.equal(g.vehicles.length,snap.vehicles.length);
+  assert.equal(g.vehicles[2].damage,17);
+});

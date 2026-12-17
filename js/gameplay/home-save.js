@@ -54,7 +54,13 @@ class DriverHomeSave {
             }
         };
     }
+    static fleetKey(car) {
+        if(car.isWrigleySecret)return 'stadium';
+        return car._companyPlace?'company:'+car._companyPlace:null;
+    }
     capture(game) {
+        // Uma missão pode salvar antes do primeiro update da nova frota.
+        game.openWorld?.ensureCompanyFleet?.();
         const t=game.tanner.group.position;
         return {
             version:DriverHomeSave.VERSION,
@@ -69,6 +75,7 @@ class DriverHomeSave {
                 .filter(p=>p.r83Blueprint||p.r84Blueprint).map(p=>[
                     p.id,(p.r83Blueprint||p.r84Blueprint).doors.map(d=>d.open)])),
             tanner:{x:t.x,y:t.y,z:t.z,heading:game.tanner.heading},
+            fleetKeys:game.vehicles.map(v=>DriverHomeSave.fleetKey(v)),
             vehicles:game.vehicles.map(v=>DriverHomeSave.position(v,game.city)),
             playerIndex:Math.max(0,game.vehicles.indexOf(game.playerCar)),
             secretGateOpen:!!game.city.secretGateOpen,
@@ -233,17 +240,34 @@ class DriverHomeSave {
                 typeof game.activateCaineVans==='function')
                 game.activateCaineVans();
         }
-        for(let i=0;i<Math.min(data.vehicles.length,game.vehicles.length);i++)
-            DriverHomeSave.applyVehicleState(game.vehicles[i],data.vehicles[i],game.city);
-        // Wrigley Car spawns when its sector becomes ready in a later frame.
-        // Keep the remaining snapshots until that real vehicle is created.
-        const pending=data.vehicles.slice(game.vehicles.length)
-            .map(raw=>DriverHomeSave.position(raw,game.city));
-        game._pendingVehicleRestore=pending.length?pending:null;
+        game.openWorld?.ensureCompanyFleet?.();
         const index=Math.floor(DriverHomeSave.bounded(
             data.playerIndex,0,data.vehicles.length-1));
-        game._pendingPlayerVehicleIndex=index>=game.vehicles.length?index:null;
-        game.playerCar=game.vehicles[index] || game.vehicles[0];
+        const keys=Array.isArray(data.fleetKeys)&&data.fleetKeys.length===data.vehicles.length
+            ? data.fleetKeys:null;
+        // Saves antigos usam índices. Nos novos, separar os veículos que
+        // podem trocar de ordem durante o carregamento dos setores.
+        const byKey=new Map(),regular=[];
+        data.vehicles.forEach((raw,i)=>{
+            if(keys?.[i])byKey.set(keys[i],i);
+            else regular.push(i);
+        });
+        let cursor=0,player=null;
+        for(const car of game.vehicles){
+            const key=keys&&DriverHomeSave.fleetKey(car);
+            const slot=key?byKey.get(key):regular[cursor++];
+            if(slot===undefined)continue;
+            DriverHomeSave.applyVehicleState(car,data.vehicles[slot],game.city);
+            if(slot===index)player=car;
+            if(key)byKey.delete(key);
+        }
+        const remaining=regular.slice(cursor);
+        if(byKey.has('stadium'))remaining.unshift(byKey.get('stadium'));
+        game._pendingVehicleRestore=remaining.length?remaining.map(i=>
+            DriverHomeSave.position(data.vehicles[i],game.city)):null;
+        const delayed=remaining.indexOf(index);
+        game._pendingPlayerVehicleIndex=delayed<0?null:game.vehicles.length+delayed;
+        game.playerCar=player||game.vehicles[0];
         game.felony=DriverHomeSave.bounded(data.felony,0,100);
         if (data.secretGateOpen)game.city.unlockSecretGate();
         game.missionTimeLeft=DriverHomeSave.bounded(data.mission.timeLeft,0,9999);

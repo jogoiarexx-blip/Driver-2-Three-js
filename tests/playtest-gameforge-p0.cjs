@@ -150,10 +150,14 @@ async function moveUntil(key,test,timeout=65000,arg=null){
         const lateVehicleIndex=g.vehicles.indexOf(g.wrigleyCar);
         if(lateVehicleIndex<32)throw new Error('Wrigley V8 must be present after the historic 32-car limit');
         g.wrigleyCar.damage=33;
+        const companies=g.vehicles.filter(v=>v._companyPlace);
+        if(!companies.length)throw Error('No company vehicles to exercise');
+        companies.forEach((v,i)=>v.damage=12+i);
+        const companyDamage=Object.fromEntries(companies.map(v=>[v._companyPlace,v.damage]));
         const snapshot=g.homeSave.capture(g);
         const stored=g.homeSave.write(snapshot);
         const read=g.homeSave.read();
-        return {stored,valid:!!read,vehicleCount:snapshot.vehicles.length,
+        return {stored,companyDamage,valid:!!read,vehicleCount:snapshot.vehicles.length,
           savedVehicleCount:read?.vehicles?.length,
           playerIndex:snapshot.playerIndex,
           x:snapshot.vehicles[snapshot.playerIndex].x,
@@ -225,9 +229,12 @@ async function moveUntil(key,test,timeout=65000,arg=null){
       const last=await page.evaluate(()=>{
         const g=window.DriverGame;
         return {count:g.vehicles.length,damage:g.wrigleyCar?.damage,
+          companyDamage:Object.fromEntries(g.vehicles.filter(v=>v._companyPlace)
+            .map(v=>[v._companyPlace,v.damage])),
           pending:!!g._pendingVehicleRestore};
       });
       assert.equal(last.count,saved.data.savedVehicleCount);
+      assert.deepEqual(last.companyDamage,saved.data.companyDamage);
       assert.equal(last.damage,33,
         'late Wrigley car did not receive saved damage');
       assert.equal(last.pending,false,'unapplied saved vehicles remain');
