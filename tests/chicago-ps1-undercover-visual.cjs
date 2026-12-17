@@ -294,7 +294,7 @@ const dir=path.join(process.cwd(),'qa-artifacts');fs.mkdirSync(dir,{recursive:tr
         const plans=Object.fromEntries(['branch','continuation'].map(key=>[key,{...segments[key],points:segments.stem.points.concat(segments[key].points.slice(1))}]));
         g.isPaused=true;
         const surfaceMeshes=[c.chicagoReferenceBridge.mesh,...Object.values(segments).map(p=>p.mesh),network.junction.mesh,
-            c.cityGroup.children.find(o=>o.name==='driver2-road-asphalt-chicago')];
+            ...c.cityGroup.children.filter(o=>o.isInstancedMesh&&o.name==='driver2-road-asphalt-chicago')];
         const triangles=[];
         for(const mesh of surfaceMeshes){
             mesh.updateWorldMatrix(true,false);

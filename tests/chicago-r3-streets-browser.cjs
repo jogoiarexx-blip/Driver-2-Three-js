@@ -27,7 +27,7 @@ fs.mkdirSync(out,{recursive:true});
     const result=await page.evaluate(()=>{
         const g=window.DriverGame,c=g.city;
         const matrix=new THREE.Matrix4();
-        const inspect=(pattern)=>{
+        const inspect=(pattern,crossing=null)=>{
             const meshes=[];
             c.cityGroup.traverse(o=>{
                 if(o.isInstancedMesh&&pattern.test(o.name||''))meshes.push(o);
@@ -35,6 +35,13 @@ fs.mkdirSync(out,{recursive:true});
             const data={meshes:meshes.length,instances:0,wet:0,examples:[]};
             for(const mesh of meshes)for(let i=0;i<mesh.count;i++){
                 mesh.getMatrixAt(i,matrix);
+                if(mesh.name==='driver2-road-paint'){
+                    // Identificar a faixa pela escala local, inclusive após rotação.
+                    const e=matrix.elements;
+                    const stripe=Math.abs(Math.hypot(e[0],e[1],e[2])-.95)<.001 &&
+                        Math.abs(Math.hypot(e[8],e[9],e[10])-2.65)<.001;
+                    if(stripe!==crossing)continue;
+                }
                 const x=matrix.elements[12],z=matrix.elements[14];
                 data.instances++;
                 if(c.isWaterAt(x,z)){
@@ -50,8 +57,8 @@ fs.mkdirSync(out,{recursive:true});
             riverBranches:c.chicagoPS1RiverBranches?.bridgeCount,
             streetStats:c.roadSurfaceStats,
             asphalt:inspect(/^driver2-road-asphalt-/),
-            markings:inspect(/^driver2-road-(yellow|white)$/),
-            crosswalks:inspect(/^road-crosswalk-zebra$/),
+            markings:inspect(/^driver2-road-(yellow|white|paint)$/,false),
+            crosswalks:inspect(/^(road-crosswalk-zebra|driver2-road-paint)$/,true),
             northCanalWater:c.isWaterAt(-240,125),
             bridgeDry:!c.isWaterAt(-240,160),
             safeMissionStart:!c.isWaterAt(-64,-144),
@@ -67,6 +74,7 @@ fs.mkdirSync(out,{recursive:true});
         assert(result[kind].instances>20,'Sem geometria '+kind);
         assert.equal(result[kind].wet,0,JSON.stringify(result[kind].examples));
     }
+    assert.equal(result.markings.instances,result.streetStats.yellowMarks+result.streetStats.whiteMarks);
     assert(result.roadNetwork?.largestComponent>=55);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>{
