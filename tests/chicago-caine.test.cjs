@@ -261,6 +261,6 @@ test('fuga completa é navegável pelo motor de física antes de a ponte fechar'
 test('restore de save ativa vans antes de aplicar estados dos veículos',()=>{
     const js=read('js/gameplay/home-save.js');
     const activation=js.indexOf('game.activateCaineVans();');
-    const positions=js.indexOf('for(let i=0;i<Math.min(data.vehicles.length');
+    const positions=js.indexOf('DriverHomeSave.applyVehicleState(car,data.vehicles[slot]');
     assert.ok(activation>0&&activation<positions);
 });

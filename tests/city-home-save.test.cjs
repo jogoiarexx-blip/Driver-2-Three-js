@@ -438,3 +438,19 @@ test('CP100: 48 veículos com empresas em ordem inversa e V8 tardio',()=>{
   assert(Save.restoreDeferredVehicle(g,v8));
   assert.equal(g.playerCar,v8);
 });
+
+test('CP100: vans de Caine recuperam dano antes do controle voltar ao jogador',()=>{
+  const g=mockGame(),save=new Save(storage());
+  g.missionType='story_caine';
+  g.caineDirector={export:()=>({vansActivated:true}),restore(state){Object.assign(this,state);}};
+  g.activateCaineVans=()=>g.vehicles.push(playerVehicle(),playerVehicle());
+  g.activateCaineVans();
+  g.vehicles[2].damage=51;
+  g.vehicles[3].damage=72;
+  g.playerCar=g.vehicles[3];
+  assert(save.restore(g,save.capture(g)));
+  assert.equal(g.vehicles[2].damage,51);
+  assert.equal(g.playerCar,g.vehicles[3]);
+  assert.equal(g.playerCar.damage,72);
+  assert.equal(g._pendingVehicleRestore,null);
+});
