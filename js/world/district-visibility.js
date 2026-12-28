@@ -59,6 +59,14 @@ class DriverSectorVisibility {
         this.matrix=new THREE.Matrix4();
         this.identity=new THREE.Matrix4();
         this.eye=new THREE.Vector3();
+        this.actorSphere=new THREE.Sphere();
+        this.actorBox=new THREE.Box3();
+        this.actorSize=new THREE.Vector3();
+        this.lightView=new THREE.Matrix4();
+        this.lightEye=new THREE.Vector3();
+        this.lightTarget=new THREE.Vector3();
+        this.lightFrustum=new THREE.Frustum();
+        this.actorsEnabled=true;
         this.faces=[];
         this.hidden=[];
         this.stats={tested:0,outside:0,occluded:0,faces:0};
@@ -126,6 +134,8 @@ class DriverSectorVisibility {
     }
 
     apply(city,camera){
+        this.stats.actorsTested=this.stats.actorsOutside=this.stats.actorsOccluded=0;
+        this.stats.vehiclesHidden=this.stats.pedestriansHidden=this.stats.shadowKept=0;
         const s=this.stats;
         s.tested=s.outside=s.occluded=s.faces=0;
         if(!this.enabled || !city?.cityGroup?.visible || !camera.isPerspectiveCamera)return;
@@ -153,11 +163,70 @@ class DriverSectorVisibility {
             this.hidden.push(mesh);
             mesh.visible=false;
         }
+        return true;
+    }
+
+    // The sun can project an off-screen car onto the road in view. Rebuild
+    // its volume without changing Three's shadow map or its render camera.
+    shadowVolume(game){
+        const sun=game.sunLight;
+        if(!game.renderer.shadowMap?.enabled || !sun?.castShadow)return null;
+        const camera=sun.shadow?.camera;
+        if(!camera?.isOrthographicCamera || !sun.target)return undefined;
+        sun.getWorldPosition(this.lightEye);
+        sun.target.getWorldPosition(this.lightTarget);
+        this.lightView.identity().lookAt(this.lightEye,this.lightTarget,camera.up)
+            .setPosition(this.lightEye).invert();
+        return this.lightFrustum.setFromProjectionMatrix(
+            this.matrix.multiplyMatrices(camera.projectionMatrix,this.lightView));
+    }
+
+    actor(root,radius,shadow,kind){
+        if(!root?.visible || !root.parent)return;
+        const sphere=this.actorSphere;
+        root.updateWorldMatrix(true,false);
+        sphere.center.setFromMatrixPosition(root.matrixWorld);
+        sphere.radius=radius*root.matrixWorld.getMaxScaleOnAxis();
+        if(!(sphere.radius>0) || !Number.isFinite(sphere.center.lengthSq()+sphere.radius))return;
+        const s=this.stats;
+        s.actorsTested++;
+        const outside=!this.frustum.intersectsSphere(sphere);
+        if(!outside){
+            if(!s.faces)return;
+            this.actorBox.setFromCenterAndSize(sphere.center,this.actorSize.setScalar(2*sphere.radius));
+            let i=0;
+            while(i<s.faces && !DriverSectorVisibility.covered(this.actorBox,this.faces[i],this.eye))i++;
+            if(i===s.faces)return;
+        }
+        if(shadow?.intersectsSphere(sphere)){
+            s.shadowKept++;
+            return;
+        }
+        this.hidden.push(root);
+        root.visible=false;
+        s[kind]++;
+        if(outside)s.actorsOutside++;
+        else s.actorsOccluded++;
+    }
+
+    actors(game){
+        const shadow=this.shadowVolume(game);
+        if(shadow===undefined)return;
+        for(const v of game.vehicles||[]){
+            if(!v || v===game.playerCar || v===game.targetCar || v.isTarget || v.targetMarker ||
+               v===game.policeDoorTransition?.vehicle || v===game.vehicleMountTransition?.vehicle ||
+               v._userCustomModel)continue;
+            // Native/normalized fleet fits within 8 m including bus doors.
+            // The front light cone reaches nearly 12 m from the origin.
+            this.actor(v.root,v.headlightBeams?.visible?15:8,shadow,'vehiclesHidden');
+        }
+        for(const ped of game.pedManager?.pedestrians||[])
+            this.actor(ped?.mesh,3.5,shadow,'pedestriansHidden');
     }
 
     render(game){
         try{
-            this.apply(game.city,game.camera);
+            if(this.apply(game.city,game.camera) && this.actorsEnabled)this.actors(game);
             game.renderer.render(game.scene,game.camera);
         }finally{
             for(const mesh of this.hidden)mesh.visible=true;
