@@ -136,7 +136,7 @@ class UrbanDistricts {
         const roofs=new THREE.InstancedMesh(
             new THREE.BoxGeometry(38.4,0.75,38.4),
             new THREE.MeshLambertMaterial({color:0xffffff}),count);
-        const signs=new THREE.InstancedMesh(
+        const signs=parent.districtParts?null:new THREE.InstancedMesh(
             new THREE.BoxGeometry(28,1.3,0.65),
             new THREE.MeshBasicMaterial({color:0xffffff}),count);
         const ornaments=new THREE.InstancedMesh(
@@ -153,7 +153,10 @@ class UrbanDistricts {
             // Letreiros/cornijas nos comércios, afastados da pista.
             obj.position.set(b.x,id==='vegas'?8:4.8,b.z+19.25);
             obj.scale.set(0.8+this.random(b.x,b.z,2)*0.18,1,1);
-            obj.updateMatrix();signs.setMatrixAt(i,obj.matrix);signs.setColorAt(i,color);
+            if(signs){
+                obj.updateMatrix();signs.setMatrixAt(i,obj.matrix);signs.setColorAt(i,color);
+            }else parent.districtParts.push([b.x,obj.position.y,b.z+19.25,
+                28*obj.scale.x,1.3,.65,color.getHex(),true]);
 
             // Caixas d'água, pequenos terraços e topos iluminados.
             obj.position.set(b.x+7,b.height+1.8,b.z-5);
@@ -162,7 +165,7 @@ class UrbanDistricts {
             ornaments.setColorAt(i,color);
         });
         const trim=typeof DriverSectorInstances!=='undefined'?[]:null;
-        [roofs,signs,ornaments].forEach(mesh=>{
+        [roofs,signs,ornaments].filter(Boolean).forEach(mesh=>{
             mesh.instanceMatrix.needsUpdate=true;
             if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
             // Culling conservador do setor: nenhuma fachada some quando
@@ -197,7 +200,8 @@ class UrbanDistricts {
         const [trim,dark,edge,glass,light]=theme;
         const push=(glow,x,y,z,w,h,d,color)=>{
             if([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0)
-                (glow?glowing:solid).push({x,y,z,w,h,d,color});
+                if(parent.districtParts)parent.districtParts.push([x,y,z,w,h,d,color,glow]);
+                else (glow?glowing:solid).push({x,y,z,w,h,d,color});
         };
         for(const b of buildings){
             const h=Math.max(10,b.height),roof=h+.35;
@@ -303,6 +307,7 @@ class UrbanDistricts {
             }
         }
         // Uma draw call para os elementos sólidos e outra para vidro/neon.
+        if(parent.districtParts)return;
         const geometry=new THREE.BoxGeometry(1,1,1);
         const cache=new Map(),colorOf=hex=>{
             if(!cache.has(hex))cache.set(hex,new THREE.Color(hex));

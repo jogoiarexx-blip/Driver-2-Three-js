@@ -100,7 +100,7 @@ test('cidade mantém caixas de colisão independentemente de LOD',()=>{
     assert.match(city,/new THREE\.InstancedMesh\(chunk\.geometry/);
     assert.match(city,/DriverDistrictVisibility\.makeGeometry\(chunk\.buildings\)/);
     assert.match(city,/this\.districtLOD=new DriverDistrictLOD/);
-    assert.match(city,/this\.districtLOD\.update\(focus,\{force\}\)/);
+    assert.match(city,/this\.districtLOD\.update\(focus,\{force,elapsed\}\)/);
 });
 test('detalhes arquitetônicos só entram nas malhas de perto',()=>{
     const city=read('js/world/city-builder.js');
@@ -121,4 +121,104 @@ test('módulo de LOD carrega antes do construtor de cidades',()=>{
     const city=html.indexOf('js/world/city-builder.js');
     assert.ok(lod>0 && lod<city);
     assert.match(html,/id="district-lod-status"/);
+});
+
+test('CP104 protege bairros ativos, preserva retornos curtos e libera um por ciclo',()=>{
+    const freed=[];
+    const lod=create({cacheLimit:1,graceSeconds:6,maxSwitches:8,
+        releaseNear:(group,entry)=>{
+            assert.equal(group.visible,false);
+            assert.equal(entry.far.visible,true);
+            freed.push(entry.id);
+        }});
+    const a=add(lod,'a',-80,0),b=add(lod,'b',0,0),c=add(lod,'c',80,0);
+    const active=add(lod,'active',1100,0);
+    const home={x:0,z:0},away={x:1100,z:0};
+    lod.update(home);
+    lod.update(away);
+    assert.equal(lod.update(away,{elapsed:5}).cached,3);
+    lod.update(home);
+    assert.equal(a.count(),1);
+    lod.update(away);
+    lod.update(away,{elapsed:7,force:true});
+    assert.deepEqual(freed,[]);
+    assert.equal(lod.update(away).evicted,1);
+    assert.deepEqual(freed,['a']);
+    assert.equal(a.item.near,null);
+    assert.equal(lod.update(away).resident,2);
+    assert.equal(lod.update(away).cached,1);
+    assert.deepEqual(freed,['a','b']);
+    assert(active.item.near.visible);
+    lod.update(home);
+    assert.equal(a.count(),2);
+    assert.equal(b.count(),2);
+    assert.equal(c.count(),1);
+    assert.equal(a.item.far.visible,false);
+    assert.equal(lod.stats().failed,0);
+});
+
+test('CP104 falha na reconstrução mantém silhueta e não toca na colisão',()=>{
+    const lod=create({cacheLimit:0,graceSeconds:0,releaseNear:()=>true});
+    const a=add(lod,'a',0,0);
+    lod.update({x:0,z:0});
+    lod.update({x:800,z:0});
+    assert.equal(a.item.near,null);
+    a.item.buildNear=()=>{throw Error('no detail')};
+    const result=lod.update({x:0,z:0});
+    assert.equal(result.failed,1);
+    assert.equal(result.resident,0);
+    assert(a.far.visible);
+});
+
+test('CP104 libera instâncias e janelas em 20 viagens sem destruir atlas e silhuetas',
+    {skip:!process.env.THREE_R128},()=>{
+    const THREE=require(process.env.THREE_R128);
+    const {CityBuilder,Night,GPU}=vm.runInNewContext([
+        'js/engine/gpu-resources.js','js/render/driver-sector-instances.js',
+        'js/render/chicago-night-lights.js','js/world/city-builder.js'
+    ].map(read).join('\n')+'\n;({CityBuilder,Night:DriverChicagoNightLights,GPU:GPUResourceUtils})',{THREE});
+    const city=Object.create(CityBuilder.prototype);
+    const atlas=new THREE.Texture(),shared=new THREE.MeshLambertMaterial({map:atlas});
+    const geometry=new THREE.BoxGeometry(38,1,38);
+    Object.assign(city,{cityGroup:new THREE.Group(),preset:{id:'chicago'},
+        districtTextureCache:new Map([['atlas',atlas]]),
+        districtMaterialCache:new Map([['shared',shared]]),buildingBoxes:[{minX:1}]});
+    const far=new THREE.InstancedMesh(geometry,shared,1);
+    city.cityGroup.add(far);
+    const disposed={};
+    function track(object,key){
+        object.addEventListener('dispose',()=>{disposed[key]=(disposed[key]||0)+1;});
+    }
+    track(geometry,'geometry');track(shared,'shared');track(atlas,'atlas');
+    const lod=create({cacheLimit:0,graceSeconds:0,
+        releaseNear:(g,e)=>city.releaseDistrictDetail(g,e)});
+    const entry=lod.register({id:'district',x:0,z:0,far,buildNear(){
+        const group=new THREE.Group();
+        const base=new THREE.InstancedMesh(geometry,shared,1);
+        track(base,'instances');
+        group.add(base);
+        const local=new THREE.BoxGeometry(),mat=new THREE.MeshBasicMaterial({map:atlas});
+        group.add(new THREE.Mesh(local,mat),new THREE.Mesh(local,mat));
+        track(local,'local');track(mat,'mat');
+        Night.decorateWindows(city,[{x:0,z:0,planned:true,kind:'tower',height:55,width:20,depth:20}],group);
+        city.cityGroup.add(group);
+        return group;
+    }});
+    for(let i=1;i<=20;i++){
+        lod.update({x:0,z:0});
+        const state=city.chicagoNightState;
+        assert(state.windows>0 && state.windowMeshes.length>0);
+        if(i===1)for(const mat of state.materials)track(mat,'night');
+        Night.update(city,1,true);
+        lod.update({x:1100,z:0});
+        assert.equal(entry.near,null);
+        assert.equal(state.windowMeshes.length,0);
+        assert.equal(state.windows,0);
+        assert.equal(city.cityGroup.children.length,1);
+        assert.equal(city.buildingBoxes.length,1);
+        assert.deepEqual(disposed,{instances:i,local:i,mat:i});
+    }
+    GPU.disposeSubtree(city.cityGroup,{extraMaterials:city.districtSharedMaterials(),
+        extraTextures:city.districtTextureCache.values()});
+    assert.deepEqual(disposed,{instances:20,local:20,mat:20,geometry:1,shared:1,atlas:1,night:2});
 });

@@ -15,6 +15,10 @@ class DriverSpecialStructures {
     }
     static pack(parent,parts,name,materials=null) {
         if(!parent||!parts.length)return [];
+        if(parent.districtParts && !materials){
+            for(const part of parts)parent.districtParts.push(part);
+            return [];
+        }
         const batches=[[],[]];
         for(const part of parts) {
             const [x,y,z,w,h,d,color,glow]=part;
@@ -36,6 +40,9 @@ class DriverSpecialStructures {
         const useBounds=typeof THREE.Sphere==='function' &&
             typeof THREE.Vector3==='function' && all.length>0;
         const geometry=new THREE.BoxGeometry(1,1,1),meshes=[];
+        const roomBatch=useBounds && typeof THREE.Box3==='function' && name?.startsWith('interior-');
+        if(roomBatch)geometry.boundingBox=new THREE.Box3(
+            new THREE.Vector3(...mins),new THREE.Vector3(...maxs)).expandByScalar(.02);
         if(useBounds){
             const center=new THREE.Vector3(
                 (mins[0]+maxs[0])/2,(mins[1]+maxs[1])/2,
@@ -69,6 +76,7 @@ class DriverSpecialStructures {
             mesh.frustumCulled=useBounds;
             mesh.castShadow=false;mesh.receiveShadow=false;
             mesh.userData.specialStructure=true;
+            if(roomBatch)mesh.userData.roomBatch=true;
             if(useBounds&&entries.length>=160&&typeof DriverSectorInstances!=='undefined'&&
                 Math.max(maxs[0]-mins[0],maxs[2]-mins[2])>280)
                 meshes.push(...DriverSectorInstances.add(parent,mesh,280).meshes);

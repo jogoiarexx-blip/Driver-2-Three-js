@@ -108,7 +108,10 @@
                 // os filhos após "return" e destruía texturas do cache.
                 // Usar o descarte por subárvore, com herança de propriedade.
                 if(typeof GPUResourceUtils!=='undefined'){
-                    GPUResourceUtils.disposeSubtree(this.cityGroup);
+                    GPUResourceUtils.disposeSubtree(this.cityGroup,{
+                        extraMaterials:this.districtSharedMaterials(),
+                        extraTextures:this.districtTextureCache?.values()
+                    });
                 }else{
                     // Fallback para harnesses isolados sem GPUResourceUtils.
                     const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -132,6 +135,7 @@
                     geometries.forEach(g=>g.dispose());
                 }
                 this.cityGroup.clear();
+                this.solidShells=[];
                 if(typeof DriverChicagoWaterR50!=='undefined')
                     DriverChicagoWaterR50.reset();
                 this.buildingBoxes = [];
@@ -765,7 +769,9 @@
                     DriverRoadSurface.buildCurbs(this,sidewalkPositions);
 
                 this.districtLOD=new DriverDistrictLOD({
-                    nearRadius:290,farRadius:370,maxSwitches:8
+                    nearRadius:290,farRadius:370,maxSwitches:8,
+                    cacheLimit:4,graceSeconds:6,
+                    releaseNear:(group,entry)=>this.releaseDistrictDetail(group,entry)
                 });
                 this.districtBoxGeometry=new THREE.BoxGeometry(38,1,38);
                 this.districtFarMaterial=new THREE.MeshLambertMaterial({
@@ -809,12 +815,60 @@
                 this.lodStats=this.districtLOD.stats();
             }
 
+            districtSharedMaterials(){
+                return [...(this.districtMaterialCache?.values()||[]),
+                    ...(this.chicagoNightState?.materials||[])];
+            }
+
+            releaseDistrictDetail(group,entry){
+                if(group.parent!==this.cityGroup || group.visible || !entry.far.visible ||
+                   typeof GPUResourceUtils==='undefined')return false;
+                const state=this.chicagoNightState;
+                if(state?.windowMeshes?.length){
+                    // Remove the night updater's strong references before disposal.
+                    const windows=new Set();
+                    group.traverse(node=>windows.add(node));
+                    state.windowMeshes=state.windowMeshes.filter(mesh=>{
+                        if(!windows.has(mesh))return true;
+                        state.windows=Math.max(0,state.windows-mesh.count);
+                        return false;
+                    });
+                }
+                this.cityGroup.remove(group);
+                GPUResourceUtils.disposeSubtree(group,{
+                    keepMaterials:new Set(this.districtSharedMaterials()),
+                    keepGeometries:new Set([entry.far.geometry,this.districtBoxGeometry]),
+                    keepTextures:new Set(this.districtTextureCache.values())
+                });
+                return true;
+            }
+
+            districtBoxMaterials(){
+                const cache=this.districtMaterialCache;
+                if(!cache.has('detail-solid'))cache.set('detail-solid',
+                    new THREE.MeshLambertMaterial({color:0xffffff}));
+                if(!cache.has('detail-glow'))cache.set('detail-glow',
+                    new THREE.MeshBasicMaterial({color:0xffffff}));
+                return [cache.get('detail-solid'),cache.get('detail-glow')];
+            }
+
             buildNearDistrict(chunk){
                 const group=new THREE.Group();
                 group.name='district-detail-'+chunk.id;
                 if(typeof DriverCityAtlas!=='undefined')DriverCityAtlas.facades(this,chunk,group);
                 else this.buildLegacyDistrictFacades(chunk,group);
+                // Only collect static boxes within this one LOD lifetime.
+                // Atlas surfaces, shadow receivers and night windows stay independent.
+                if(typeof DriverSpecialStructures!=='undefined')group.districtParts=[];
                 this.addDistrictFacadeDetails(chunk,group);
+                const parts=group.districtParts;
+                delete group.districtParts;
+                if(parts?.length){
+                    const batches=DriverSpecialStructures.pack(group,parts,
+                        'district-details-'+chunk.id,this.districtBoxMaterials());
+                    group.userData.detailBoxes=parts.length;
+                    group.userData.detailBatches=batches.length;
+                }
                 group.visible=false;
                 this.cityGroup.add(group);
                 return group;
@@ -898,8 +952,9 @@
                 if(!this.districtLOD)return null;
                 this.lodSeconds+=Math.max(0,Math.min(Number(dt)||0,.05));
                 if(!force && this.lodSeconds<.14)return this.lodStats;
+                const elapsed=this.lodSeconds;
                 this.lodSeconds=0;
-                this.lodStats=this.districtLOD.update(focus,{force});
+                this.lodStats=this.districtLOD.update(focus,{force,elapsed});
                 return this.lodStats;
             }
 
@@ -937,7 +992,9 @@
                 });
                 stripes.instanceMatrix.needsUpdate = true;
                 stripes.frustumCulled = false;
-                this.cityGroup.add(stripes);
+                if(typeof DriverSectorInstances!=='undefined')
+                    DriverSectorInstances.add(this.cityGroup,stripes,200);
+                else this.cityGroup.add(stripes);
             }
 
             // 50 semáforos em 25 cruzamentos; apenas 5 lotes instanciados.
@@ -1660,7 +1717,9 @@
                     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
                     mesh.frustumCulled=false;
                     mesh.name='landmark-detail-'+city+(glow?'-glass':'-solid');
-                    this.cityGroup.add(mesh);
+                    if(typeof DriverSectorInstances!=='undefined')
+                        DriverSectorInstances.add(this.cityGroup,mesh,160);
+                    else this.cityGroup.add(mesh);
                 }
             }
 
@@ -1669,6 +1728,7 @@
                 const roofMat=new THREE.MeshLambertMaterial({color:0x334155});
                 const shell=new THREE.Mesh(new THREE.BoxGeometry(20,13,25),stone);
                 shell.position.set(cx-8,6.7,cz-3);this.cityGroup.add(shell);
+                (this.solidShells ||= []).push(shell);
                 this.buildingBoxes.push({
                     minX:cx-18.2,maxX:cx+2.2,
                     minZ:cz-16,maxZ:cz+10
@@ -1781,6 +1841,7 @@
                     new THREE.MeshLambertMaterial({color:0x64748b}));
                 shell.position.set(cx,7.7,cz);this.cityGroup.add(shell);
                 shell.name='enterable-warehouse-shell';
+                (this.solidShells ||= []).push(shell);
                 if(typeof DriverBuildingFacadeR92!=='undefined')
                     DriverBuildingFacadeR92.dress(shell,{style:'brick',tint:0x8a8f96,seed:1});
                 this.buildingBoxes.push({
@@ -1834,6 +1895,7 @@
                 const shell=new THREE.Mesh(new THREE.BoxGeometry(36,12,30),baseMat);
                 shell.position.set(cx,6.2,cz);
                 this.cityGroup.add(shell);
+                (this.solidShells ||= []).push(shell);
                 this.buildingBoxes.push({
                     minX:cx-18,maxX:cx+18,minZ:cz-15,maxZ:cz+15
                 });
@@ -1869,12 +1931,9 @@
             }
 
             buildInteriorRooms() {
-                const make=(x,y,z,w,h,d,color)=>{
-                    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-                        new THREE.MeshLambertMaterial({color}));
-                    mesh.position.set(x,y,z);this.cityGroup.add(mesh);
-                };
                 for (const place of this.interiors) {
+                    const parts=[];
+                    const make=(x,y,z,w,h,d,color)=>parts.push([x,y,z,w,h,d,color,false]);
                     const x=place.inside.x,z=place.inside.z;
                     const home=place.id==='home';
                     // The long R84 stair rises to 7.2m. Raise its
@@ -1929,6 +1988,18 @@
                     } else {
                         for(const dx of [-6,0,6])
                             make(x+dx,1,z+3,3.3,2,3.3,0x78350f);
+                    }
+                    // One static batch per room. Live doors and lazy furniture
+                    // keep their own lifetime, transforms and collision data.
+                    if(typeof DriverSpecialStructures!=='undefined' && typeof THREE.InstancedMesh==='function'){
+                        const [batch]=DriverSpecialStructures.pack(this.cityGroup,parts,'interior-shell-'+place.id);
+                        if(batch && typeof DriverSectorVisibility!=='undefined')
+                            DriverSectorVisibility.registerRoom(place,batch,parts);
+                    }else for(const [px,py,pz,w,h,d,color] of parts){
+                        const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+                            new THREE.MeshLambertMaterial({color}));
+                        mesh.position.set(px,py,pz);
+                        this.cityGroup.add(mesh);
                     }
                     place.exit={x,z:z-8.8};
                     if(typeof DriverSpecialStructures!=='undefined'&&!tall&&

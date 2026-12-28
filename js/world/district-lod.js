@@ -1,17 +1,23 @@
 /**
  * Streaming de detalhe por bairro. Colisões permanecem independentes da LOD.
  * Cada bairro conserva silhuetas leves distantes; as malhas texturizadas e
- * cornijas só são criadas na primeira aproximação e depois reutilizadas.
+ * cornijas ficam em cache por um período após a saída do jogador.
  * Orçamento de alterações por frame e histerese evitam travamentos/piscadas.
  */
 class DriverDistrictLOD {
-    constructor({nearRadius=165,farRadius=230,chunkHalfSize=80,maxSwitches=2}={}) {
+    constructor({nearRadius=165,farRadius=230,chunkHalfSize=80,maxSwitches=2,
+        cacheLimit=4,graceSeconds=6,releaseNear=null}={}) {
         if(!(nearRadius>0 && farRadius>nearRadius))
             throw new Error('Faixas de LOD inválidas');
         this.nearRadius=nearRadius;
         this.farRadius=farRadius;
         this.chunkHalfSize=chunkHalfSize;
         this.maxSwitches=maxSwitches;
+        this.releaseNear=releaseNear;
+        this.cacheLimit=Math.max(0,Math.floor(cacheLimit));
+        this.graceSeconds=Math.max(0,graceSeconds);
+        this.clock=0;
+        this.evicted=0;
         this.entries=[];
         this.totalBuilt=0;
         this.lastFocus=null;
@@ -20,7 +26,7 @@ class DriverDistrictLOD {
         if(!far || typeof buildNear!=='function')
             throw new Error('Bairro sem silhueta ou construtor');
         const entry={id,x,z,far,buildNear,near:null,level:'far',
-            failed:false,buildCount:0};
+            failed:false,buildCount:0,hiddenAt:0};
         far.visible=true;
         this.entries.push(entry);
         return entry;
@@ -30,9 +36,10 @@ class DriverDistrictLOD {
         const dz=Math.max(0,Math.abs(focus.z-entry.z)-this.chunkHalfSize);
         return Math.hypot(dx,dz);
     }
-    update(focus,{force=false,maxSwitches=this.maxSwitches}={}) {
+    update(focus,{force=false,maxSwitches=this.maxSwitches,elapsed=0}={}) {
         if(!focus || !Number.isFinite(focus.x) || !Number.isFinite(focus.z))
             return this.stats(0);
+        if(Number.isFinite(elapsed))this.clock+=Math.max(0,elapsed);
         this.lastFocus={x:focus.x,z:focus.z};
         const switches=[];
         for(const entry of this.entries){
@@ -75,15 +82,42 @@ class DriverDistrictLOD {
                 if(entry.near)entry.near.visible=false;
                 entry.far.visible=true;
                 entry.level='far';
+                entry.hiddenAt=this.clock;
             }
             changed++;
         }
+        // Keep a few recent districts warm for U-turns. Never compete with
+        // forced camera setup or a full frame of pending LOD switches.
+        if(this.releaseNear && !force && changed<cap)this.trim(focus);
         return this.stats(changed);
     }
+    trim(focus){
+        let count=0,oldest=null,bestDistance=-1;
+        for(const e of this.entries){
+            if(!e.near || e.level!=='far' || e.near.visible || !e.far.visible)continue;
+            count++;
+            const distance=this.distance(e,focus);
+            if(distance<=this.farRadius || this.clock-e.hiddenAt<this.graceSeconds)continue;
+            if(!oldest || e.hiddenAt<oldest.hiddenAt ||
+                (e.hiddenAt===oldest.hiddenAt && distance>bestDistance)){
+                oldest=e;
+                bestDistance=distance;
+            }
+        }
+        if(count<=this.cacheLimit || !oldest)return;
+        if(this.releaseNear(oldest.near,oldest)===false)return;
+        oldest.near=null;
+        this.evicted++;
+    }
     stats(switched=0) {
-        const near=this.entries.filter(e=>e.level==='near').length;
+        let near=0,resident=0,failed=0;
+        for(const e of this.entries){
+            if(e.level==='near')near++;
+            if(e.near)resident++;
+            if(e.failed)failed++;
+        }
         return {total:this.entries.length,near,far:this.entries.length-near,
             built:this.totalBuilt,switched,
-            failed:this.entries.filter(e=>e.failed).length};
+            resident,cached:resident-near,evicted:this.evicted,failed};
     }
 }

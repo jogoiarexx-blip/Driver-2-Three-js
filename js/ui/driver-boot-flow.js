@@ -376,7 +376,36 @@ class DriverBootFlow {
         // Os bairros ao redor do jogador já entram com detalhes prontos,
         // antes da primeira pintura visível, sem pops iniciais.
         game.city.updateDistrictLOD(0,game.getPlayerPosition(),true);
-        game.renderer.compile(game.scene,game.camera);
+        // r128 compile traverses hidden meshes too. Prime only the instanced
+        // variants not already represented near the spawn or loaded save.
+        const probes=[];
+        if(game.city.districtBoxMaterials && typeof THREE!=='undefined'){
+            const missing=new Set(game.city.districtBoxMaterials());
+            if(game.city.preset.id==='chicago' && typeof DriverChicagoNightLights!=='undefined')
+                for(const mat of DriverChicagoNightLights.materials(game.city))missing.add(mat);
+            for(const entry of game.city.districtLOD?.entries||[]){
+                if(!missing.size)break;
+                entry.near?.traverse(o=>{if(o.isInstancedMesh)missing.delete(o.material);});
+            }
+            for(const material of missing){
+                const windowLight=material.userData.chicagoNightWindow;
+                const probe=new THREE.InstancedMesh(windowLight?
+                    new THREE.PlaneGeometry(1,1):new THREE.BoxGeometry(1,1,1),material,1);
+                if(!windowLight)probe.setColorAt(0,new THREE.Color(0xffffff));
+                probe.visible=false;
+                probes.push(probe);
+            }
+        }
+        try{
+            for(const probe of probes)game.scene.add(probe);
+            game.renderer.compile(game.scene,game.camera);
+        }finally{
+            for(const probe of probes){
+                game.scene.remove(probe);
+                probe.dispose();
+                probe.geometry.dispose();
+            }
+        }
         // Força a alocação inicial dos recursos WebGL necessários à cena.
         game.renderer.render(game.scene,game.camera);
         report(1,'Materiais e shaders prontos');

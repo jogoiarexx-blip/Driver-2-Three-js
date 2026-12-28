@@ -232,6 +232,8 @@ class DriverPlaceInteriorsR94 {
         }
         const meshes=typeof DriverSpecialStructures!=='undefined'?
             DriverSpecialStructures.pack(group,abs,'r94-room-'+interior.id,this.roomMaterials):[];
+        if(meshes[0] && typeof DriverSectorVisibility!=='undefined')
+            DriverSectorVisibility.registerRoom(interior,meshes[0],abs);
         finishes.addFloor(group,L,style,sx,sz);
         finishes.addSigns(group,interior.name||L.counter.label,interior.kind,style,sx,sz);
         finishes.addWheels(group,interior.kind,sx,sz);
@@ -255,6 +257,7 @@ class DriverPlaceInteriorsR94 {
             city.buildingBoxes=city.buildingBoxes.filter(b=>!interior.r94Boxes.includes(b));
         if(city?._spatialCollisions)city._spatialCollisions.boxes=null;
         interior.r94Group=null;interior.r94Meshes=null;interior.r94Boxes=null;
+        interior.renderShell=null;
         interior.r94Loaded=false;
         return true;
     }

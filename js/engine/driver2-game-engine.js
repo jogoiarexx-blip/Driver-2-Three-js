@@ -3761,6 +3761,32 @@
                 }
             }
 
+            renderCityView() {
+                if(typeof DriverSectorVisibility==='undefined' || this.scene.overrideMaterial ||
+                   this.renderer.xr?.isPresenting)return this.renderer.render(this.scene,this.camera);
+                this.sectorVisibility ||= new DriverSectorVisibility();
+                this.sectorVisibility.render(this);
+            }
+
+            renderPausedView(now) {
+                // Avoid queueing identical frames on software WebGL. A camera
+                // change or resize still gets an immediate frame during pause.
+                const camera=this.camera;
+                camera.updateWorldMatrix(true,false);
+                const view=this._pausedView ||= {
+                    world:new THREE.Matrix4(),projection:new THREE.Matrix4(),next:0
+                };
+                if(now<view.next && view.world.equals(camera.matrixWorld) &&
+                    view.projection.equals(camera.projectionMatrix) &&
+                    view.width===this.canvas.width && view.height===this.canvas.height)return;
+                view.world.copy(camera.matrixWorld);
+                view.projection.copy(camera.projectionMatrix);
+                view.width=this.canvas.width;
+                view.height=this.canvas.height;
+                this.renderCityView();
+                view.next=performance.now()+500;
+            }
+
             animate() {
                 requestAnimationFrame(() => this.animate());
 
@@ -3783,6 +3809,11 @@
                 const transitionDt = Math.max(0,Math.min(.25,rawDt));
                 this.lastTime = now;
 
+                if(this.isPaused){
+                    if(!this.loadingActive)this.renderPausedView(now);
+                    return;
+                }
+                if(this._pausedView)this._pausedView.next=0;
                 this.frames++;
                 // The HUD uses actual frame time: physics dt is
                 // clamped and can falsely report 20 FPS at 3 real FPS.
@@ -3800,22 +3831,18 @@
                 }
 
                 if(this.loadingActive)return;
-                if(this.isPaused){
-                    this.renderer.render(this.scene,this.camera);
-                    return;
-                }
                 if(this.briefingDirector?.active){
                     // Do not advance game physics or mission timer in intro.
                     this.briefingDirector.tick(dt);
                     this.updateCamera(dt);
                     this.briefingDirector.decorateCamera?.(this.camera);
-                    this.renderer.render(this.scene,this.camera);
+                    this.renderCityView();
                     return;
                 }
 
                 if (this.inReplayMode) {
                     this.updateReplayPlayback(dt);
-                    this.renderer.render(this.scene, this.camera);
+                    this.renderCityView();
                     return;
                 }
 
@@ -3862,8 +3889,8 @@
                 const lod=this.city.updateDistrictLOD(dt,this.getPlayerPosition());
                 if(lod){
                     const value='Bairros LOD: '+lod.near+'/'+lod.total+
-                        ' em detalhe • '+lod.far+' distantes • '+lod.built+
-                        ' preparados'+(lod.failed?' • '+lod.failed+' falhas':'');
+                        ' em detalhe • '+lod.far+' distantes • '+lod.cached+
+                        ' em cache • '+lod.evicted+' liberados'+(lod.failed?' • '+lod.failed+' falhas':'');
                     const meter=document.getElementById('district-lod-status');
                     if(meter && meter.textContent!==value)meter.textContent=value;
                 }
@@ -3964,7 +3991,7 @@
                     DriverGraphicsQuality.updateVehicleLOD(this,now);
                 if(typeof DriverGraphicsQuality!=='undefined')
                     DriverGraphicsQuality.applyAnisotropy(this);
-                this.renderer.render(this.scene, this.camera);
+                this.renderCityView();
             }
         }
 
