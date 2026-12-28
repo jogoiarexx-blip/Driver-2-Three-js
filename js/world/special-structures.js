@@ -15,6 +15,10 @@ class DriverSpecialStructures {
     }
     static pack(parent,parts,name,materials=null) {
         if(!parent||!parts.length)return [];
+        if(parent.districtParts && !materials){
+            for(const part of parts)parent.districtParts.push(part);
+            return [];
+        }
         const batches=[[],[]];
         for(const part of parts) {
             const [x,y,z,w,h,d,color,glow]=part;

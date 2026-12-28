@@ -27,6 +27,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
         !city.isWaterAt(mx,mz),
      floor:city.getGroundHeightAt(mx,mz,null,true)};
    });
+   // Report the first failed full-vehicle sample, not just the midpoint.
+   const nav=DriverChicagoMixedNavigationR49;
+   const missing=(r?.links||[]).filter(s=>!graph.adj.get(nav.key(s.from))?.some(
+    e=>e.key===nav.key(s.to))).map(({id,from,to})=>{
+     const n=Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/3);
+     for(let i=0;i<=n;i++){
+      const x=from.x+(to.x-from.x)*i/n,z=from.z+(to.z-from.z)*i/n;
+      if(city.isWaterAt(x,z)||city.isPointBlocked(x,z,1.45,0)){
+       const b=city.buildingBoxes.find(b=>x+1.45>b.minX&&x-1.45<b.maxX&&
+        z+1.45>b.minZ&&z-1.45<b.maxZ);
+       return {id,x,z,water:city.isWaterAt(x,z),bounds:b&&[b.minX,b.maxX,b.minZ,b.maxZ],
+        place:b?.r94Place};
+      }
+     }
+     return {id,grade:nav.gradeClear(city,from,to,false),clear:nav.clear(city,from,to,false)};
+   });
    const routes=(r?.corridors||[]).map(c=>{
     const start=c.sourcePoints[0],end=c.sourcePoints.at(-1);
     const path=DriverChicagoMixedNavigationR49.plan(city,start,end);
@@ -50,7 +66,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),
     roadMesh:r?.mesh?.name||null,markingMesh:r?.markings?.name||null,
     allSegmentsPhysicallyClear:roadBodies.every(p=>p.physical&&
      Number.isFinite(p.floor)),
-    roadBodies,routeResults:routes,
+    roadBodies,missing,routeResults:routes,
     graphLinks:graph?.downtownR79Segments||0,
     graphConnected:graph?.downtownR79Connected||0,
     r78Lots:city.districtBuildings.filter(b=>b.pilotR78).length,

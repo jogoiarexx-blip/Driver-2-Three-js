@@ -3809,8 +3809,8 @@
                 const transitionDt = Math.max(0,Math.min(.25,rawDt));
                 this.lastTime = now;
 
-                if(this.isPaused && !this.loadingActive){
-                    this.renderPausedView(now);
+                if(this.isPaused){
+                    if(!this.loadingActive)this.renderPausedView(now);
                     return;
                 }
                 if(this._pausedView)this._pausedView.next=0;

@@ -110,7 +110,7 @@
                 if(typeof GPUResourceUtils!=='undefined'){
                     GPUResourceUtils.disposeSubtree(this.cityGroup,{
                         extraMaterials:this.districtSharedMaterials(),
-                        extraTextures:this.districtTextureCache.values()
+                        extraTextures:this.districtTextureCache?.values()
                     });
                 }else{
                     // Fallback para harnesses isolados sem GPUResourceUtils.
@@ -816,7 +816,7 @@
             }
 
             districtSharedMaterials(){
-                return [...this.districtMaterialCache.values(),
+                return [...(this.districtMaterialCache?.values()||[]),
                     ...(this.chicagoNightState?.materials||[])];
             }
 
@@ -843,12 +843,32 @@
                 return true;
             }
 
+            districtBoxMaterials(){
+                const cache=this.districtMaterialCache;
+                if(!cache.has('detail-solid'))cache.set('detail-solid',
+                    new THREE.MeshLambertMaterial({color:0xffffff}));
+                if(!cache.has('detail-glow'))cache.set('detail-glow',
+                    new THREE.MeshBasicMaterial({color:0xffffff}));
+                return [cache.get('detail-solid'),cache.get('detail-glow')];
+            }
+
             buildNearDistrict(chunk){
                 const group=new THREE.Group();
                 group.name='district-detail-'+chunk.id;
                 if(typeof DriverCityAtlas!=='undefined')DriverCityAtlas.facades(this,chunk,group);
                 else this.buildLegacyDistrictFacades(chunk,group);
+                // Only collect static boxes within this one LOD lifetime.
+                // Atlas surfaces, shadow receivers and night windows stay independent.
+                if(typeof DriverSpecialStructures!=='undefined')group.districtParts=[];
                 this.addDistrictFacadeDetails(chunk,group);
+                const parts=group.districtParts;
+                delete group.districtParts;
+                if(parts?.length){
+                    const batches=DriverSpecialStructures.pack(group,parts,
+                        'district-details-'+chunk.id,this.districtBoxMaterials());
+                    group.userData.detailBoxes=parts.length;
+                    group.userData.detailBatches=batches.length;
+                }
                 group.visible=false;
                 this.cityGroup.add(group);
                 return group;
