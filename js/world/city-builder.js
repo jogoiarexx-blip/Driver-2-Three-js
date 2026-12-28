@@ -132,6 +132,7 @@
                     geometries.forEach(g=>g.dispose());
                 }
                 this.cityGroup.clear();
+                this.solidShells=[];
                 if(typeof DriverChicagoWaterR50!=='undefined')
                     DriverChicagoWaterR50.reset();
                 this.buildingBoxes = [];
@@ -1673,6 +1674,7 @@
                 const roofMat=new THREE.MeshLambertMaterial({color:0x334155});
                 const shell=new THREE.Mesh(new THREE.BoxGeometry(20,13,25),stone);
                 shell.position.set(cx-8,6.7,cz-3);this.cityGroup.add(shell);
+                (this.solidShells ||= []).push(shell);
                 this.buildingBoxes.push({
                     minX:cx-18.2,maxX:cx+2.2,
                     minZ:cz-16,maxZ:cz+10
@@ -1785,6 +1787,7 @@
                     new THREE.MeshLambertMaterial({color:0x64748b}));
                 shell.position.set(cx,7.7,cz);this.cityGroup.add(shell);
                 shell.name='enterable-warehouse-shell';
+                (this.solidShells ||= []).push(shell);
                 if(typeof DriverBuildingFacadeR92!=='undefined')
                     DriverBuildingFacadeR92.dress(shell,{style:'brick',tint:0x8a8f96,seed:1});
                 this.buildingBoxes.push({
@@ -1838,6 +1841,7 @@
                 const shell=new THREE.Mesh(new THREE.BoxGeometry(36,12,30),baseMat);
                 shell.position.set(cx,6.2,cz);
                 this.cityGroup.add(shell);
+                (this.solidShells ||= []).push(shell);
                 this.buildingBoxes.push({
                     minX:cx-18,maxX:cx+18,minZ:cz-15,maxZ:cz+15
                 });
@@ -1873,12 +1877,9 @@
             }
 
             buildInteriorRooms() {
-                const make=(x,y,z,w,h,d,color)=>{
-                    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-                        new THREE.MeshLambertMaterial({color}));
-                    mesh.position.set(x,y,z);this.cityGroup.add(mesh);
-                };
                 for (const place of this.interiors) {
+                    const parts=[];
+                    const make=(x,y,z,w,h,d,color)=>parts.push([x,y,z,w,h,d,color,false]);
                     const x=place.inside.x,z=place.inside.z;
                     const home=place.id==='home';
                     // The long R84 stair rises to 7.2m. Raise its
@@ -1933,6 +1934,18 @@
                     } else {
                         for(const dx of [-6,0,6])
                             make(x+dx,1,z+3,3.3,2,3.3,0x78350f);
+                    }
+                    // One static batch per room. Live doors and lazy furniture
+                    // keep their own lifetime, transforms and collision data.
+                    if(typeof DriverSpecialStructures!=='undefined' && typeof THREE.InstancedMesh==='function'){
+                        const [batch]=DriverSpecialStructures.pack(this.cityGroup,parts,'interior-shell-'+place.id);
+                        if(batch && typeof DriverSectorVisibility!=='undefined')
+                            DriverSectorVisibility.registerRoom(place,batch,parts);
+                    }else for(const [px,py,pz,w,h,d,color] of parts){
+                        const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+                            new THREE.MeshLambertMaterial({color}));
+                        mesh.position.set(px,py,pz);
+                        this.cityGroup.add(mesh);
                     }
                     place.exit={x,z:z-8.8};
                     if(typeof DriverSpecialStructures!=='undefined'&&!tall&&

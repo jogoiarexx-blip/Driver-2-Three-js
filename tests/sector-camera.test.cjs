@@ -141,3 +141,86 @@ test('r128 dynamic groups preserve simulation, mission roles, beams, LOD and sha
     assert.throws(()=>frame(()=>{throw Error('interrupted')}),/interrupted/);
     assert(rear.root.visible && ped.mesh.visible && !lod.root.visible);
 });
+
+test('r128 batches original diner, leaves a real doorway and releases R94 walls',
+    {skip:!process.env.THREE_R128},()=>{
+    const T=require(process.env.THREE_R128);
+    const {DriverSectorVisibility,CityBuilder,DriverPlaceInteriorsR94:R94}=vm.runInNewContext(
+        ['world/district-visibility','world/special-structures','world/city-builder',
+         'gameplay/driver-place-interiors-r94'].map(source).join('\n')+
+        '\n;({DriverSectorVisibility,CityBuilder,DriverPlaceInteriorsR94})',
+        {THREE:T,DriverInteriorFinishes:{style:()=>({trim:1,light:1}),details:()=>[],
+            addFloor(){},addSigns(){},addWheels(){}}});
+    const scene=new T.Scene(),cityGroup=new T.Group();
+    scene.add(cityGroup);
+    const diner={id:'diner',kind:'diner',inside:{x:1120,z:0}};
+    const city={cityGroup,preset:{id:'chicago'},interiors:[diner],buildingBoxes:[]};
+    CityBuilder.prototype.buildInteriorRooms.call(city);
+    const {mesh,walls}=diner.renderShell;
+    assert.equal(mesh.count,15);
+    assert.equal(walls.length,5);
+    assert(mesh.geometry.boundingBox.containsPoint(new T.Vector3(1132,6,0)));
+    assert.equal(diner.exit.z,-8.8);
+    const camera=new T.PerspectiveCamera(80,1,.1,200);
+    camera.position.set(1120,3,0);
+    const pass=new DriverSectorVisibility();
+    function probe(x,z){
+        const m=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),1);
+        m.setMatrixAt(0,new T.Matrix4().makeTranslation(x,3,z));
+        m.userData.driverSector='probe';
+        m.geometry.boundingBox=new T.Box3().setFromCenterAndSize(
+            new T.Vector3(x,3,z),new T.Vector3(1,1,1));
+        m.frustumCulled=true;
+        cityGroup.add(m);
+        return m;
+    }
+    const door=probe(1120,-20),wall=probe(1130,-20);
+    const game={camera,city,scene,renderer:{render(){
+        assert(door.visible && !wall.visible && mesh.visible);
+        assert.equal(pass.stats.wallFaces,5);
+    }}};
+    pass.render(game);
+    assert(wall.visible);
+    mesh.material.transparent=true;
+    game.renderer.render=()=>assert(wall.visible && pass.stats.wallFaces===0);
+    pass.render(game);
+    const shop={id:'shop',kind:'loja',r94:true,inside:{x:1500,z:-320}};
+    city.interiors.push(shop);
+    assert(R94.enter(city,shop));
+    assert.equal(shop.renderShell.walls.length,5);
+    camera.position.set(1500,3,-320);
+    game.renderer.render=()=>assert(pass.stats.wallFaces===5 && pass.stats.roomBatchesHidden===3);
+    pass.render(game);
+    assert(R94.leave(city,shop));
+    assert.equal(shop.renderShell,null);
+    game.renderer.render=()=>assert.equal(pass.stats.wallFaces,0);
+    pass.render(game);
+});
+
+test('r128 exterior shell only occludes while opaque, aligned and attached',
+    {skip:!process.env.THREE_R128},()=>{
+    const T=require(process.env.THREE_R128);
+    const {DriverSectorVisibility}=vm.runInNewContext(code,{THREE:T});
+    const scene=new T.Scene(),cityGroup=new T.Group(),root=new T.Group();
+    scene.add(cityGroup,root);
+    const shell=new T.Mesh(new T.BoxGeometry(34,15,33),new T.MeshLambertMaterial());
+    shell.position.set(0,7.7,-40);
+    cityGroup.add(shell);
+    const camera=new T.PerspectiveCamera(65,1,.1,220);
+    camera.position.y=4;
+    root.position.z=-110;
+    const game={scene,camera,city:{cityGroup,solidShells:[shell]},vehicles:[{root}],renderer:{}};
+    const pass=new DriverSectorVisibility();
+    game.renderer.render=()=>assert(!root.visible && pass.stats.actorsOccluded===1);
+    pass.render(game);
+    assert(root.visible);
+    game.renderer.render=()=>assert(root.visible);
+    shell.material.transparent=true;
+    pass.render(game);
+    shell.material.transparent=false;
+    shell.rotation.y=.5;
+    pass.render(game);
+    shell.rotation.y=0;
+    cityGroup.remove(shell);
+    pass.render(game);
+});
