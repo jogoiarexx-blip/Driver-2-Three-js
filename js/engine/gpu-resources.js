@@ -16,19 +16,20 @@ class GPUResourceUtils {
     });
   }
 
-  static disposeSubtree(root) {
+  static disposeSubtree(root, {keepMaterials,keepGeometries,keepTextures,
+      extraMaterials,extraTextures}={}) {
     if (!root) return;
     const geometries = new Set(), materials = new Set(), textures = new Set();
     const visit = (node, sharedParent = false) => {
       const shared = sharedParent || node.userData?.cc0SharedAsset === true;
       if (node.isInstancedMesh) node.dispose?.();
-      if (node.geometry && !node.userData?.driverSharedGeometry &&
+      if (node.geometry && !keepGeometries?.has(node.geometry) && !node.userData?.driverSharedGeometry &&
           (!shared || node.userData?.driverOwnedGeometry === true))
         geometries.add(node.geometry);
       const mats = node.material ?
         (Array.isArray(node.material) ? node.material : [node.material]) : [];
       for (const material of mats) {
-        if (!material || material.userData?.driverSharedMaterial) continue;
+        if (!material || keepMaterials?.has(material) || material.userData?.driverSharedMaterial) continue;
         const instancePaint = material.userData?.driverUserPaint === true;
         if (!shared || instancePaint) {
           materials.add(material);
@@ -42,7 +43,10 @@ class GPUResourceUtils {
       for (const child of node.children || []) visit(child, shared);
     };
     visit(root);
-    textures.forEach(texture => texture.dispose());
+    // A fully evicted district may have no live mesh pointing at its atlas.
+    if(extraMaterials)visit({material:extraMaterials});
+    for(const texture of extraTextures||[])if(texture?.isTexture)textures.add(texture);
+    textures.forEach(texture => {if(!keepTextures?.has(texture))texture.dispose();});
     materials.forEach(material => material.dispose());
     geometries.forEach(geometry => geometry.dispose());
   }

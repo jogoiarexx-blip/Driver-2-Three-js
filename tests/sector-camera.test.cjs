@@ -224,3 +224,29 @@ test('r128 exterior shell only occludes while opaque, aligned and attached',
     cityGroup.remove(shell);
     pass.render(game);
 });
+
+test('r128 paused game skips duplicate frames but redraws camera and viewport changes',
+    {skip:!process.env.THREE_R128},()=>{
+    const THREE=require(process.env.THREE_R128);
+    let time=1,draws=0;
+    const Engine=vm.runInNewContext(source('engine/driver2-game-engine')+'\nDriver2GameEngine',
+        {window:{},document:{hidden:false},requestAnimationFrame(){},THREE,performance:{now:()=>time}});
+    const game=Object.create(Engine.prototype);
+    game.camera=new THREE.PerspectiveCamera(65,1,.1,200);
+    game.canvas={width:500,height:500};
+    game.renderCityView=()=>draws++;
+    game.isPaused=true;
+    game.lastTime=0;
+    for(;time<501;time+=10)game.animate();
+    assert.equal(game.lastTime,491);
+    assert.equal(draws,1);
+    game.animate();
+    game.camera.rotation.y=.1;
+    game.animate();
+    game.canvas.width=600;
+    game.animate();
+    game.camera.fov=70;
+    game.camera.updateProjectionMatrix();
+    game.animate();
+    assert.equal(draws,5);
+});

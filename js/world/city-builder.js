@@ -108,7 +108,10 @@
                 // os filhos após "return" e destruía texturas do cache.
                 // Usar o descarte por subárvore, com herança de propriedade.
                 if(typeof GPUResourceUtils!=='undefined'){
-                    GPUResourceUtils.disposeSubtree(this.cityGroup);
+                    GPUResourceUtils.disposeSubtree(this.cityGroup,{
+                        extraMaterials:this.districtSharedMaterials(),
+                        extraTextures:this.districtTextureCache.values()
+                    });
                 }else{
                     // Fallback para harnesses isolados sem GPUResourceUtils.
                     const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -766,7 +769,9 @@
                     DriverRoadSurface.buildCurbs(this,sidewalkPositions);
 
                 this.districtLOD=new DriverDistrictLOD({
-                    nearRadius:290,farRadius:370,maxSwitches:8
+                    nearRadius:290,farRadius:370,maxSwitches:8,
+                    cacheLimit:4,graceSeconds:6,
+                    releaseNear:(group,entry)=>this.releaseDistrictDetail(group,entry)
                 });
                 this.districtBoxGeometry=new THREE.BoxGeometry(38,1,38);
                 this.districtFarMaterial=new THREE.MeshLambertMaterial({
@@ -808,6 +813,34 @@
                     });
                 }
                 this.lodStats=this.districtLOD.stats();
+            }
+
+            districtSharedMaterials(){
+                return [...this.districtMaterialCache.values(),
+                    ...(this.chicagoNightState?.materials||[])];
+            }
+
+            releaseDistrictDetail(group,entry){
+                if(group.parent!==this.cityGroup || group.visible || !entry.far.visible ||
+                   typeof GPUResourceUtils==='undefined')return false;
+                const state=this.chicagoNightState;
+                if(state?.windowMeshes?.length){
+                    // Remove the night updater's strong references before disposal.
+                    const windows=new Set();
+                    group.traverse(node=>windows.add(node));
+                    state.windowMeshes=state.windowMeshes.filter(mesh=>{
+                        if(!windows.has(mesh))return true;
+                        state.windows=Math.max(0,state.windows-mesh.count);
+                        return false;
+                    });
+                }
+                this.cityGroup.remove(group);
+                GPUResourceUtils.disposeSubtree(group,{
+                    keepMaterials:new Set(this.districtSharedMaterials()),
+                    keepGeometries:new Set([entry.far.geometry,this.districtBoxGeometry]),
+                    keepTextures:new Set(this.districtTextureCache.values())
+                });
+                return true;
             }
 
             buildNearDistrict(chunk){
@@ -899,8 +932,9 @@
                 if(!this.districtLOD)return null;
                 this.lodSeconds+=Math.max(0,Math.min(Number(dt)||0,.05));
                 if(!force && this.lodSeconds<.14)return this.lodStats;
+                const elapsed=this.lodSeconds;
                 this.lodSeconds=0;
-                this.lodStats=this.districtLOD.update(focus,{force});
+                this.lodStats=this.districtLOD.update(focus,{force,elapsed});
                 return this.lodStats;
             }
 
