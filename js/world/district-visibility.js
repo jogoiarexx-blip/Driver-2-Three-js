@@ -51,3 +51,117 @@ class DriverDistrictVisibility {
         return true;
     }
 }
+
+/** Temporary main-camera visibility for static, world-aligned sector batches. */
+class DriverSectorVisibility {
+    constructor(){
+        this.frustum=new THREE.Frustum();
+        this.matrix=new THREE.Matrix4();
+        this.identity=new THREE.Matrix4();
+        this.eye=new THREE.Vector3();
+        this.faces=[];
+        this.hidden=[];
+        this.stats={tested:0,outside:0,occluded:0,faces:0};
+        this.enabled=true;
+    }
+
+    // Project the entire target box onto a plane just inside a solid facade.
+    // Extrema of each ratio occur at one of the two depth endpoints.
+    static covered(box,f,e){
+        const a=f.axis,u=f.across;
+        const d1=(box.min[a]-e[a])/f.delta,d2=(box.max[a]-e[a])/f.delta;
+        if(!(d1>1 && d2>1))return false;
+        const l=box.min[u]-e[u],r=box.max[u]-e[u];
+        if(!(Math.min(l/d1,l/d2)>f.left && Math.max(r/d1,r/d2)<f.right))return false;
+        const b=box.min.y-e.y,t=box.max.y-e.y;
+        return Math.min(b/d1,b/d2)>f.bottom && Math.max(t/d1,t/d2)<f.top;
+    }
+
+    addFace(b,axis,across,half,span,clearance){
+        const e=this.eye,offset=b[axis]-e[axis];
+        if(!(Math.abs(offset)>half+clearance && half>1 && span>1 && b.height>2))return;
+        const n=this.stats.faces;
+        if(n>=16)return;
+        const f=this.faces[n] ||= {};
+        f.axis=axis;
+        f.across=across;
+        f.delta=offset-Math.sign(offset)*(half-.5);
+        f.left=b[across]-e[across]-span+.5;
+        f.right=b[across]-e[across]+span-.5;
+        f.bottom=(b.baseY??.35)-e.y+.25;
+        f.top=f.bottom+b.height-.5;
+        this.stats.faces++;
+    }
+
+    aligned(o){
+        if(!o.matrixAutoUpdate)return o.matrix.equals(this.identity);
+        return o.position.lengthSq()===0 && o.quaternion.w===1 &&
+            o.scale.x===1 && o.scale.y===1 && o.scale.z===1;
+    }
+
+    collect(city,camera){
+        const e=this.eye;
+        // Maximum distance to a near-plane corner for a symmetric perspective.
+        const m=camera.projectionMatrix.elements;
+        const clearance=camera.near*Math.hypot(1,1/m[0],1/m[5])+1;
+        for(const entry of city.districtLOD?.entries||[]){
+            const group=entry.near;
+            if(!group?.visible || group.parent!==city.cityGroup || !this.aligned(group))continue;
+            const mesh=group.children.find(o=>o.name.startsWith('district-facades-'));
+            const mat=mesh?.material;
+            if(!mesh?.visible || !this.aligned(mesh) || !camera.layers.test(mesh.layers) || !mat?.visible ||
+               mat.transparent || mat.opacity!==1 || mat.alphaTest || !mat.depthWrite ||
+               !mat.colorWrite || mat.wireframe || mat.clippingPlanes?.length)continue;
+            const buildings=city.districtChunks.get(entry.id)?.buildings;
+            if(!buildings || mesh.userData.driverAtlasParts!==buildings.length)continue;
+            for(const b of buildings){
+                const dx=b.x-e.x,dz=b.z-e.z;
+                if(dx*dx+dz*dz>120*120)continue;
+                const w=(b.width||38)/2,d=(b.depth||38)/2;
+                this.addFace(b,'x','z',w,d,clearance);
+                this.addFace(b,'z','x',d,w,clearance);
+                if(this.stats.faces>=16)return;
+            }
+        }
+    }
+
+    apply(city,camera){
+        const s=this.stats;
+        s.tested=s.outside=s.occluded=s.faces=0;
+        if(!this.enabled || !city?.cityGroup?.visible || !camera.isPerspectiveCamera)return;
+        city.cityGroup.updateWorldMatrix(true,false);
+        if(!city.cityGroup.matrixWorld.equals(this.identity))return;
+        camera.updateWorldMatrix(true,false);
+        this.eye.setFromMatrixPosition(camera.matrixWorld);
+        this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(
+            camera.projectionMatrix,camera.matrixWorldInverse));
+        const m=camera.projectionMatrix.elements;
+        if(!m[8]&&!m[9])this.collect(city,camera);
+        for(const mesh of city.cityGroup.children){
+            if(!mesh.visible || !mesh.isInstancedMesh || mesh.userData.driverSector==null ||
+               mesh.castShadow || mesh.children.length || !mesh.frustumCulled || !this.aligned(mesh))continue;
+            const box=mesh.geometry.boundingBox;
+            if(!box || box.isEmpty())continue;
+            s.tested++;
+            if(!this.frustum.intersectsBox(box))s.outside++;
+            else {
+                let i=0;
+                while(i<s.faces && !DriverSectorVisibility.covered(box,this.faces[i],this.eye))i++;
+                if(i===s.faces)continue;
+                s.occluded++;
+            }
+            this.hidden.push(mesh);
+            mesh.visible=false;
+        }
+    }
+
+    render(game){
+        try{
+            this.apply(game.city,game.camera);
+            game.renderer.render(game.scene,game.camera);
+        }finally{
+            for(const mesh of this.hidden)mesh.visible=true;
+            this.hidden.length=0;
+        }
+    }
+}

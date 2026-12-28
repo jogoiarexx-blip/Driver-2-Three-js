@@ -3761,6 +3761,13 @@
                 }
             }
 
+            renderCityView() {
+                if(typeof DriverSectorVisibility==='undefined' || this.scene.overrideMaterial ||
+                   this.renderer.xr?.isPresenting)return this.renderer.render(this.scene,this.camera);
+                this.sectorVisibility ||= new DriverSectorVisibility();
+                this.sectorVisibility.render(this);
+            }
+
             animate() {
                 requestAnimationFrame(() => this.animate());
 
@@ -3801,7 +3808,7 @@
 
                 if(this.loadingActive)return;
                 if(this.isPaused){
-                    this.renderer.render(this.scene,this.camera);
+                    this.renderCityView();
                     return;
                 }
                 if(this.briefingDirector?.active){
@@ -3809,13 +3816,13 @@
                     this.briefingDirector.tick(dt);
                     this.updateCamera(dt);
                     this.briefingDirector.decorateCamera?.(this.camera);
-                    this.renderer.render(this.scene,this.camera);
+                    this.renderCityView();
                     return;
                 }
 
                 if (this.inReplayMode) {
                     this.updateReplayPlayback(dt);
-                    this.renderer.render(this.scene, this.camera);
+                    this.renderCityView();
                     return;
                 }
 
@@ -3964,7 +3971,7 @@
                     DriverGraphicsQuality.updateVehicleLOD(this,now);
                 if(typeof DriverGraphicsQuality!=='undefined')
                     DriverGraphicsQuality.applyAnisotropy(this);
-                this.renderer.render(this.scene, this.camera);
+                this.renderCityView();
             }
         }
 

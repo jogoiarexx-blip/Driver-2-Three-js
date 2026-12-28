@@ -937,7 +937,9 @@
                 });
                 stripes.instanceMatrix.needsUpdate = true;
                 stripes.frustumCulled = false;
-                this.cityGroup.add(stripes);
+                if(typeof DriverSectorInstances!=='undefined')
+                    DriverSectorInstances.add(this.cityGroup,stripes,200);
+                else this.cityGroup.add(stripes);
             }
 
             // 50 semáforos em 25 cruzamentos; apenas 5 lotes instanciados.
@@ -1660,7 +1662,9 @@
                     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
                     mesh.frustumCulled=false;
                     mesh.name='landmark-detail-'+city+(glow?'-glass':'-solid');
-                    this.cityGroup.add(mesh);
+                    if(typeof DriverSectorInstances!=='undefined')
+                        DriverSectorInstances.add(this.cityGroup,mesh,160);
+                    else this.cityGroup.add(mesh);
                 }
             }
 
